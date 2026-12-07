@@ -1095,6 +1095,7 @@ LLVMFuzzerTestOneInput(const uint8_t* data, std::size_t size) try
     std::vector<uint8_t> memory;
     std::vector<uint8_t> ubpf_stack(3 * 4096);
     g_error_message = "";
+    g_pc_stack.clear();
 
     if (!split_input(data, size, program, memory)) {
         // The input is invalid. Not interesting.
