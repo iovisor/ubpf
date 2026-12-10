@@ -29,9 +29,10 @@ label_ref = label_name[LabelRef]
 reg = Literal('%') + Literal('r') + integer[int][Reg]
 memref = (Literal('[') + reg + Optional(offset, 0) + Literal(']'))[lambda x: MemRef(*x)]
 
-unary_alu_ops = ['neg', 'neg32', 'le16', 'le32', 'le64', 'be16', 'be32', 'be64']
+unary_alu_ops = ['neg', 'neg32', 'le16', 'le32', 'le64', 'be16', 'be32', 'be64',
+                 'bswap16', 'bswap32', 'bswap64']
 binary_alu_ops = ['add', 'sub', 'mul', 'div', 'or', 'and', 'lsh', 'rsh',
-                  'mod', 'xor', 'mov', 'arsh']
+                  'mod', 'xor', 'mov', 'arsh', 'sdiv', 'smod']
 binary_alu_ops.extend([x + '32' for x in binary_alu_ops])
 
 alu_instruction = \
@@ -42,6 +43,7 @@ mem_sizes = ['w', 'h', 'b', 'dw']
 mem_store_reg_ops = ['stx' + s for s in mem_sizes]
 mem_store_imm_ops = ['st' + s for s in mem_sizes]
 mem_load_ops = ['ldx' + s for s in mem_sizes]
+mem_load_ops.extend(['ldxs' + s for s in mem_sizes if s != 'dw'])
 
 mem_instruction = \
     (keywords(mem_store_reg_ops) + memref + "," + reg) | \

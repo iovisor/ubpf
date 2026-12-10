@@ -19,17 +19,15 @@ def try_disassemble(inst):
 
 def check_datafile(filename):
     """
-    Verify that the result of assembling the 'asm' section matches the
-    'raw' section.
+    Assemble every 'asm' section and compare with 'raw' when present.
     """
     data = testdata.read(filename)
     if 'asm' not in data:
         raise SkipTest("no asm section in datafile")
-    if 'raw' not in data:
-        raise SkipTest("no raw section in datafile")
-
     bin_result = ubpf.assembler.assemble(data['asm'])
     assert len(bin_result) % 8 == 0
+    if 'raw' not in data:
+        return
     assert len(bin_result) / 8 == len(data['raw'])
 
     for i in xrange(0, len(bin_result), 8):
@@ -45,6 +43,42 @@ def test_datafiles():
     # Creates a testcase for each datafile
     for filename in testdata.list_files():
         yield check_datafile, filename
+
+def check_instruction_encoding(source, opcode, registers, offset, immediate):
+    expected = struct.pack("=BBHI", opcode, registers, offset, immediate)
+    assert ubpf.assembler.assemble(source) == expected, source
+
+def test_rfc9669_instruction_encodings():
+    # Expected fields are independent of the assembler's opcode tables.
+    cases = [
+        ('bswap16 %r2', 0xd7, 0x02, 0, 16),
+        ('bswap32 %r2', 0xd7, 0x02, 0, 32),
+        ('bswap64 %r2', 0xd7, 0x02, 0, 64),
+        ('sdiv %r2, -4', 0x37, 0x02, 1, 0xfffffffc),
+        ('sdiv %r2, %r3', 0x3f, 0x32, 1, 0),
+        ('sdiv32 %r2, -4', 0x34, 0x02, 1, 0xfffffffc),
+        ('sdiv32 %r2, %r3', 0x3c, 0x32, 1, 0),
+        ('smod %r2, 4', 0x97, 0x02, 1, 4),
+        ('smod %r2, %r3', 0x9f, 0x32, 1, 0),
+        ('smod32 %r2, 4', 0x94, 0x02, 1, 4),
+        ('smod32 %r2, %r3', 0x9c, 0x32, 1, 0),
+        ('ldxsb %r0, [%r1+2]', 0x91, 0x10, 2, 0),
+        ('ldxsh %r0, [%r1+2]', 0x89, 0x10, 2, 0),
+        ('ldxsw %r0, [%r1+2]', 0x81, 0x10, 2, 0),
+    ]
+    for case in cases:
+        yield (check_instruction_encoding,) + case
+
+def check_invalid_mnemonic(source):
+    try:
+        ubpf.assembler.assemble(source)
+    except ParseException:
+        return
+    raise AssertionError("Expected ParseException for %r" % source)
+
+def test_invalid_rfc9669_mnemonics():
+    for source in ['ldxsdw %r0, [%r1]', 'bswap8 %r0', 'sdiv64 %r0, 4']:
+        yield check_invalid_mnemonic, source
 
 # Label support tests
 def test_label_forward_jump():
