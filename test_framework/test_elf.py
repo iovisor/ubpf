@@ -3,7 +3,9 @@ import os
 import tempfile
 import struct
 import re
+from io import BytesIO
 import elftools.elf.structs
+from elftools.elf.elffile import ELFFile
 from subprocess import Popen, PIPE
 from nose.plugins.skip import Skip, SkipTest
 from elftools.construct import Container
@@ -71,7 +73,7 @@ def template():
         sh_flags=0,
         sh_addr=0,
         sh_offset=408,
-        sh_size=34,
+        sh_size=39,
         sh_link=0,
         sh_info=0,
         sh_addralign=1,
@@ -82,10 +84,10 @@ def template():
         sh_type='SHT_SYMTAB',
         sh_flags=0,
         sh_addr=0,
-        sh_offset=442,
-        sh_size=48,
+        sh_offset=448,
+        sh_size=72,
         sh_link=2,
-        sh_info=0,
+        sh_info=1,
         sh_addralign=8,
         sh_entsize=24))
 
@@ -94,7 +96,7 @@ def template():
         sh_type='SHT_REL',
         sh_flags=0,
         sh_addr=0,
-        sh_offset=490,
+        sh_offset=520,
         sh_size=16,
         sh_link=3,
         sh_info=1,
@@ -111,21 +113,30 @@ exit
     text = ubpf.assembler.assemble(asm)
 
     add("text", text)
-    add("strtab", b"\0.text\0.strtab\0.symtab\0.rel\0sqrti\0")
+    add("strtab", b"\0.text\0.strtab\0.symtab\0.rel\0sqrti\0main\0")
+    # Align the symbol table without changing existing string or symbol indices.
+    add("symtab_padding", b"\0")
     add("first_sym", Container(
         st_name=0,
         st_value=0,
         st_size=0,
-        st_info=Container(bind='STB_WEAK', type='STT_FUNC'),
+        st_info=Container(bind='STB_LOCAL', type='STT_NOTYPE'),
         st_other=Container(local=0, visibility='STV_DEFAULT'),
         st_shndx=0))
     add("sqrti_sym", Container(
         st_name=28,
         st_value=0,
         st_size=0,
-        st_info=Container(bind='STB_WEAK', type='STT_FUNC'),
+        st_info=Container(bind='STB_GLOBAL', type='STT_NOTYPE'),
         st_other=Container(local=0, visibility='STV_DEFAULT'),
         st_shndx=0))
+    add("main_sym", Container(
+        st_name=34,
+        st_value=0,
+        st_size=len(text),
+        st_info=Container(bind='STB_GLOBAL', type='STT_FUNC'),
+        st_other=Container(local=0, visibility='STV_DEFAULT'),
+        st_shndx=1))
     add("sqrti_rel", Container(
         r_info=(1 << 32) | 2,
         r_info_sym=0,
@@ -165,6 +176,44 @@ def generate_elf(pyelf):
     parts = template()
     exec(pyelf, parts)
     return serialize(parts)
+
+def test_template_structure():
+    elf = ELFFile(BytesIO(generate_elf('')))
+    text = elf.get_section_by_name('.text')
+    symbols = elf.get_section_by_name('.symtab')
+    assert symbols.num_symbols() == 3
+    assert symbols['sh_info'] == 1
+    for section in elf.iter_sections():
+        alignment = section['sh_addralign']
+        if alignment:
+            assert section['sh_offset'] % alignment == 0
+
+    null, helper, main = list(symbols.iter_symbols())
+    assert null.name == ''
+    assert null['st_info']['bind'] == 'STB_LOCAL'
+    assert null['st_info']['type'] == 'STT_NOTYPE'
+    assert null['st_shndx'] == 'SHN_UNDEF'
+    assert null['st_value'] == null['st_size'] == 0
+    assert helper.name == 'sqrti'
+    assert helper['st_info']['bind'] == 'STB_GLOBAL'
+    assert helper['st_info']['type'] == 'STT_NOTYPE'
+    assert helper['st_shndx'] == 'SHN_UNDEF'
+    assert helper['st_value'] == helper['st_size'] == 0
+    assert main.name == 'main'
+    assert main['st_info']['bind'] == 'STB_GLOBAL'
+    assert main['st_info']['type'] == 'STT_FUNC'
+    assert elf.get_section(main['st_shndx']).name == '.text'
+    assert main['st_value'] == 0
+    assert main['st_size'] == text['sh_size'] == 24
+    relocation = elf.get_section_by_name('.rel').get_relocation(0)
+    assert symbols.get_symbol(relocation['r_info_sym']).name == 'sqrti'
+    assert relocation['r_offset'] == 8
+
+def test_template_preserves_mutations():
+    # Negative fixtures must retain their invalid fields after serialization.
+    elf = ELFFile(BytesIO(generate_elf("text_shdr.sh_type = 'SHT_NULL'\nsqrti_rel.r_offset = 500")))
+    assert elf.get_section_by_name('.text')['sh_type'] == 'SHT_NULL'
+    assert elf.get_section_by_name('.rel').get_relocation(0)['r_offset'] == 500
 
 def check_datafile(filename):
     """

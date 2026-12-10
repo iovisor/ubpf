@@ -1,4 +1,4 @@
 -- pyelf
 text_shdr.sh_type = 'SHT_NULL'
 -- error
-Failed to load code: text section not found
+Failed to load code: function symbol main points to a non-executable section
