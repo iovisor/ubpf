@@ -1,6 +1,5 @@
 import os
 import tempfile
-import struct
 import re
 import sys
 import traceback
@@ -12,7 +11,6 @@ except Exception:
         pass
 
     Skip = SkipTest
-import ubpf.assembler
 import testdata
 PROFILE = os.environ.get("UBPF_VM_PROFILE", "legacy").strip().lower()
 
@@ -53,10 +51,7 @@ def check_datafile(filename):
     if not os.path.exists(VM):
         raise SkipTest("VM not found")
 
-    if 'raw' in data:
-        code = b''.join(struct.pack("=Q", x) for x in data['raw'])
-    else:
-        code = ubpf.assembler.assemble(data['asm'])
+    code = testdata.bytecode(data)
 
     memfile = None
 
