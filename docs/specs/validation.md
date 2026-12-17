@@ -20,7 +20,7 @@ The uBPF library including:
 - ELF loader (`vm/ubpf_loader.c`)
 - Instruction validator (`vm/ubpf_instruction_valid.c`)
 - Public API (`vm/inc/ubpf.h`)
-- Python assembler/disassembler (`ubpf/`)
+- bpf_conformance assembler/disassembler integration (`test_framework/testdata.py`)
 
 ### 1.3 Validation Approach
 
@@ -45,7 +45,7 @@ uBPF uses a multi-layered testing strategy:
 - Instruction validation and error handling
 - Security feature effectiveness
 - Platform-specific behavior (Windows, Linux, macOS)
-- Python assembler/disassembler correctness
+- Assembly and disassembly of uBPF fixtures
 
 ### 2.2 Out of Scope
 
@@ -94,9 +94,7 @@ uBPF uses a multi-layered testing strategy:
 - `test_vm.py` — Interpreter execution (1 test per `.data` file)
 - `test_jit.py` — JIT compilation (20 register-offset variants per `.data` file)
 - `test_elf.py` — ELF format loading
-- `test_assembler.py` — Assembly → binary verification
-- `test_disassembler.py` — Binary → assembly verification
-- `test_roundtrip.py` — Assembler → binary → disassembler consistency
+- `test_assembler.py` — Runs as `ubpf_assembler` in CTest with Python 3.7+ and external tools enabled. Checks paired raw bytes and byte-for-byte round trips
 
 **Custom Tests (`custom_tests/`):**
 - 17 C++20 test programs with markdown descriptors
@@ -190,7 +188,7 @@ uBPF uses a multi-layered testing strategy:
 
 | REQ-ID | Requirement | Test Cases | Coverage |
 |--------|-------------|------------|----------|
-| REQ-ISA-001 | Instruction format (8 bytes) | TC-ISA-001 | **High** — assembler/raw comparison in all .data tests |
+| REQ-ISA-001 | Instruction format (8 bytes) | TC-ISA-001 | **High** — assembler/raw comparison for paired sections |
 | REQ-ISA-002 | Register model (r0-r10) | TC-ISA-002 | **High** — frame_pointer custom test, JIT register offset variants |
 | REQ-ISA-003 | ALU operations (32-bit and 64-bit) | TC-ISA-003, TC-ISA-004 | **High** — alu.data, alu64.data, 100+ conformance tests |
 | REQ-ISA-004 | Signed division and modulo | TC-ISA-013 | **High** — sdiv32.data, sdiv64.data, smod32.data, smod64.data |
@@ -548,7 +546,7 @@ uBPF uses a multi-layered testing strategy:
 - **Traces to:** REQ-ISA-001
 - **Level:** Unit
 - **Confidence:** High
-- **Evidence:** Assembler/raw comparison in all `.data` tests validates instruction encoding
+- **Evidence:** Assembler/raw comparison in paired `.data` tests validates instruction encoding
 - **Pass criteria:** Instructions are correctly encoded and decoded in the 8-byte format
 - **Existing tests:** 104 local data-driven tests plus plugin-driven coverage over the 313-test conformance suite
 
@@ -1144,7 +1142,7 @@ uBPF uses a multi-layered testing strategy:
 Before test execution:
 - Code compiles successfully on all target platforms
 - All submodules initialized (`git submodule update --init --recursive`)
-- Test dependencies installed (Python: parcon, nose, pyelftools)
+- Test dependencies installed (Python: nose, pyelftools)
 - Environment configured (platform-specific build prerequisites)
 
 ### 7.2 Exit Criteria

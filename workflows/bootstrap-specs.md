@@ -1221,7 +1221,8 @@ compiler (x86-64 and ARM64). Key components:
 - vm/inc/ubpf.h - Public API header
 - vm/ebpf.h - eBPF instruction definitions and opcodes (struct ebpf_inst)
 - vm/ubpf_int.h - Internal VM data structures (struct ubpf_vm)
-- ubpf/ - Python assembler, disassembler, parser (parcon), fuzzer dictionary generator
+- external/bpf_conformance/ - BPF assembler and disassembler
+- libfuzzer/dictionary_generator.py - Fuzzer dictionary generator
 
 Public API surface: ubpf_create/destroy, ubpf_load/load_elf/load_elf_ex,
 ubpf_exec/exec_ex, ubpf_compile/compile_ex, ubpf_translate/translate_ex,
@@ -1244,7 +1245,7 @@ CI: 7 GitHub Actions workflows - Windows debug/release, macOS, Linux, ARM64,
 coverage, ASan, Valgrind, fuzzing.
 
 Dependencies: win-c (Windows compat shim), bpf_conformance (RFC 9669 conformance),
-prevail (eBPF verifier) as git submodules; parcon, nose, pyelftools as Python deps.
+prevail (eBPF verifier) as git submodules; nose and pyelftools as Python deps.
 
 Constants: UBPF_MAX_INSTS=65536, UBPF_MAX_CALL_DEPTH=8,
 UBPF_EBPF_STACK_SIZE=4096, UBPF_EBPF_LOCAL_FUNCTION_STACK_SIZE=256,

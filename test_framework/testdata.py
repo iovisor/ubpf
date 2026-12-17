@@ -1,5 +1,10 @@
 import os
+from pathlib import Path
 import re
+import shutil
+import struct
+import subprocess
+import tempfile
 
 _test_data_dir = os.path.join(os.path.dirname(os.path.realpath(__file__)), "../tests")
 
@@ -76,3 +81,46 @@ def read(name):
         data['mem'] = bytes(bytearray([(int(x, 16)) for x in hex_strs]))
 
     return data
+
+
+def _run_tool(name, *args, source=None):
+    default = Path(__file__).resolve().parents[1] / "build" / "external" / "bpf_conformance" / "bin"
+    search = os.environ.get("BPF_CONFORMANCE_BIN", os.pathsep.join([str(default), *os.get_exec_path()]))
+    tool = shutil.which(name, path=search)
+    if not tool:
+        raise FileNotFoundError(f"Cannot find {name}. Build Conformance-build or set BPF_CONFORMANCE_BIN.")
+    result = subprocess.run([tool, *args], input=source, capture_output=True, text=True)
+    if result.returncode:
+        raise RuntimeError(f"{name}: {result.stderr.strip() or result.stdout.strip()}")
+    return result.stdout
+
+
+def assemble(source):
+    # The pinned bpf_asm silently drops instructions on label lines.
+    if re.search(r"(?m)^[ \t]*[^#:\s]+:[ \t]*[^#\s]", source):
+        raise ValueError("Put labels on separate lines from instructions")
+    # Hex output avoids text-mode translation of binary stdout on Windows.
+    return bytes.fromhex(_run_tool("bpf_asm", "--stdin", "--hex", source=source))
+
+
+def bytecode(data):
+    """Prefer raw instructions, including deliberately invalid encodings."""
+    if 'raw' in data:
+        return b''.join(struct.pack("=Q", word) for word in data['raw'])
+    return assemble(data['asm'])
+
+
+def disassemble(code):
+    if not code or len(code) % 8:
+        raise ValueError("Expected a nonempty sequence of 8-byte BPF instructions")
+    # --program exceeds the command-line limit for large fixtures. The --file
+    # parser requires a result section even when only disassembling raw bytes.
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / "program.data"
+        with path.open("w") as stream:
+            stream.write("-- raw\n")
+            for (word,) in struct.iter_unpack("=Q", code):
+                stream.write(f"0x{word:016x}\n")
+            stream.write("-- result\n0\n")
+        listing = _run_tool("bpf_disasm", "--file", str(path))
+    return re.sub(r"(?m)^ *\d+: ", "", listing)  # Strip slot numbers before reassembly.

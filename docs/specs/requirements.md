@@ -10,7 +10,7 @@
 
 This document captures the formal functional and non-functional requirements for the **uBPF** (userspace Berkeley Packet Filter) virtual machine library. uBPF is an Apache 2.0-licensed library that provides:
 
-- An eBPF assembler and disassembler.
+- Assembly and disassembly through the bpf_conformance submodule.
 - An eBPF interpreter available on all supported platforms.
 - JIT compilers for x86-64 and ARM64 architectures.
 - ELF object file loading with relocation support.
@@ -1324,7 +1324,7 @@ The fuzzer build depends on the `ebpf-verifier` (prevail) git submodule for prog
 
 #### DEP-004: Python Test Dependencies
 
-The test framework requires Python packages: `parcon` (parser), `nose` (test runner), `pyelftools` (ELF handling).
+The Python VM, JIT and ELF tests use `nose` and the ELF tests require `pyelftools`. The assembly tests use Python 3.7 or later, the standard library and the bpf_conformance tools.
 
 - **Source:** `requirements.txt`
 - **Confidence:** **Medium** — inferred from file existence.

@@ -52,13 +52,13 @@ cd test_framework && nosetests test_vm.py -m "add"
   - `ubpf_loader.c` - ELF loader
   - `inc/ubpf.h` - Public API header
 
-- **`ubpf/`** - Python assembler/disassembler tools
+- **`external/bpf_conformance/`** - Assembler and disassembler tools
 
 - **`ubpf_plugin/`** - BPF conformance test plugin
 
 ### Test Structure
 - **`tests/`** - Data-driven test files (`.data` format with `-- asm`, `-- result`, `-- mem` sections)
-- **`test_framework/`** - Python test runners using nose
+- **`test_framework/`** - Python test runners using unittest and nose
 - **`custom_tests/`** - C++ tests for scenarios needing custom setup
   - Each test has: `descrs/<name>.md`, `srcs/<name>.cc`, optionally `data/<name>.input`
   - Built with C++20
