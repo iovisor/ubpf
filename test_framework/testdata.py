@@ -96,6 +96,9 @@ def _run_tool(name, *args, source=None):
 
 
 def assemble(source):
+    # The pinned bpf_asm silently drops instructions on label lines.
+    if re.search(r"(?m)^[ \t]*[^#:\s]+:[ \t]*[^#\s]", source):
+        raise ValueError("Put labels on separate lines from instructions")
     # Hex output avoids text-mode translation of binary stdout on Windows.
     return bytes.fromhex(_run_tool("bpf_asm", "--stdin", "--hex", source=source))
 

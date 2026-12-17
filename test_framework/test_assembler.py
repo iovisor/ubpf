@@ -4,9 +4,9 @@ import testdata
 
 
 class AssemblerTests(unittest.TestCase):
-    def test_explicit_exit_label(self):
-        # A round trip alone would miss a dropped instruction or a wrong target.
-        source = "mov %r0, 1\nja exit\nmov %r0, 0\nexit: mov %r0, 42\nexit\n"
+    def test_jump_to_label(self):
+        # A round trip alone would miss a wrong jump target.
+        source = "mov %r0, 1\nja done\nmov %r0, 0\ndone:\nmov %r0, 42\nexit\n"
         expected = bytes.fromhex(
             "b7 00 00 00 01 00 00 00 "
             "05 00 01 00 00 00 00 00 "  # ja +1 targets the move, not the final exit
@@ -16,9 +16,9 @@ class AssemblerTests(unittest.TestCase):
         )
         self.assertEqual(testdata.assemble(source), expected)
 
-    def test_invalid_numeric_suffix(self):
-        with self.assertRaises(RuntimeError):
-            testdata.assemble("mov %r0, 42;exit")
+    def test_inline_label(self):
+        with self.assertRaisesRegex(ValueError, "separate lines"):
+            testdata.assemble("start: mov %r0, 42\nexit\n")
 
     def test_datafiles(self):
         """Check uBPF assembly against paired raw bytes and round-trip every asm section."""

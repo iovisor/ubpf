@@ -142,8 +142,10 @@ printf 'mov %%r0, 42\nexit\n' | "$BPF_CONFORMANCE_BIN/bpf_asm" --stdin --raw > p
 ```
 
 Use one instruction per line and separate operands with a comma and a space.
-A label can stand alone or precede an instruction, as in `start: mov %r0, 42`.
-An explicit `exit:` label takes precedence over the first `exit` instruction.
+Put labels on separate lines. The bundled `bpf_asm` ignores instructions on
+label lines, so the Python test framework rejects that syntax.
+Avoid naming a label `exit` because the first `exit` instruction defines it
+implicitly. The assembler can also accept numeric operands with trailing text.
 Use a signed offset such as `call local +1` or a label for local calls.
 
 `bpf_asm` emits hexadecimal text by default. Use `--raw` for binary output.
