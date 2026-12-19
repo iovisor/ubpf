@@ -153,11 +153,16 @@ ubpf_load_elf_ex(struct ubpf_vm* vm, const void* elf, size_t elf_size, const cha
 
     section_count = ehdr->e_shnum;
 
+    if (section_count > 0 && ehdr->e_shentsize < sizeof(Elf64_Shdr)) {
+        *errmsg = ubpf_error("bad section header entry size");
+        goto error;
+    }
+
     /* Parse section headers into an array */
     section sections[MAX_SECTIONS];
     uint64_t current_section_header_offset = ehdr->e_shoff;
     for (i = 0; i < section_count; i++) {
-        const Elf64_Shdr* shdr = bounds_check(&b, current_section_header_offset, sizeof(Elf64_Ehdr*));
+        const Elf64_Shdr* shdr = bounds_check(&b, current_section_header_offset, sizeof(Elf64_Shdr));
         if (!shdr) {
             *errmsg = ubpf_error("bad section header offset or size");
             goto error;
