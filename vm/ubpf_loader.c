@@ -239,7 +239,7 @@ ubpf_load_elf_ex(struct ubpf_vm* vm, const void* elf, size_t elf_size, const cha
         }
         rf.name = strtab_data + sym->st_name;
 
-        if (sym->st_shndx > section_count) {
+        if (sym->st_shndx >= section_count) {
             *errmsg = ubpf_error("a function symbol contained a bad section index");
             goto error;
         }
