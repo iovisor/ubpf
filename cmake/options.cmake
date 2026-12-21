@@ -13,6 +13,7 @@ if(PLATFORM_LINUX OR PLATFORM_MACOS)
 endif()
 
 option(UBPF_DISABLE_RETPOLINES "Disable retpoline security on indirect calls and jumps")
+option(UBPF_ENABLE_ELF_LOADER "Build the ELF loader when ELF headers are available" ON)
 option(UBPF_ENABLE_INSTALL "Set to true to enable the install targets")
 option(UBPF_ENABLE_TESTS "Set to true to enable tests")
 option(UBPF_ENABLE_PACKAGE "Set to true to enable packaging")
