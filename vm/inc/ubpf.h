@@ -80,6 +80,18 @@ extern "C"
      */
     struct ubpf_vm;
 
+#ifdef UBPF_CUSTOM_ALLOCATOR
+    /** Supply these functions with malloc, calloc and free semantics.
+     * Release error messages returned by uBPF with ubpf_free().
+     */
+    void*
+    ubpf_malloc(size_t size);
+    void*
+    ubpf_calloc(size_t count, size_t size);
+    void
+    ubpf_free(void* ptr);
+#endif
+
     /**
      * @brief Opaque type for a uBPF JIT compiled function.
      *

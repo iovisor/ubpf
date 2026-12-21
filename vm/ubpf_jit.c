@@ -142,7 +142,7 @@ ubpf_compile_ex(struct ubpf_vm* vm, char** errmsg, enum JitMode mode)
     }
 
     jitted_size = vm->jitter_buffer_size;
-    buffer = calloc(jitted_size, 1);
+    buffer = ubpf_calloc(jitted_size, 1);
     if (buffer == NULL) {
         *errmsg = ubpf_error("internal uBPF error: calloc failed: %s\n", strerror(errno));
         goto out;
@@ -169,7 +169,7 @@ ubpf_compile_ex(struct ubpf_vm* vm, char** errmsg, enum JitMode mode)
     vm->jitted_size = jitted_size;
 
 out:
-    free(buffer);
+    ubpf_free(buffer);
     if (jitted && vm->jitted == NULL) {
         munmap(jitted, jitted_size);
     }
