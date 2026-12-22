@@ -752,14 +752,14 @@ ubpf_exec_ex_safe(
     struct ubpf_stack_frame stack_frames[UBPF_MAX_CALL_DEPTH] = {0};
 
     if (vm->undefined_behavior_check_enabled) {
-        shadow_stack = calloc(shadow_stack_size == 0 ? 1 : shadow_stack_size, 1);
+        shadow_stack = ubpf_calloc(shadow_stack_size == 0 ? 1 : shadow_stack_size, 1);
         if (!shadow_stack) {
             return_value = -1;
             goto cleanup;
         }
     }
 
-    safe_spill_slots = calloc(spill_slot_count == 0 ? 1 : spill_slot_count, sizeof(*safe_spill_slots));
+    safe_spill_slots = ubpf_calloc(spill_slot_count == 0 ? 1 : spill_slot_count, sizeof(*safe_spill_slots));
     if (!safe_spill_slots) {
         return_value = -1;
         goto cleanup;
@@ -1666,7 +1666,7 @@ ubpf_exec_ex_safe(
     }
 
 cleanup:
-    free(safe_spill_slots);
-    free(shadow_stack);
+    ubpf_free(safe_spill_slots);
+    ubpf_free(shadow_stack);
     return return_value;
 }

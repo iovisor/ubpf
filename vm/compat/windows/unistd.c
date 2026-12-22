@@ -10,6 +10,7 @@
 */
 
 #include "unistd.h"
+#include <ubpf_config.h>
 
 #define _CRT_RAND_S
 #include <stdlib.h>
@@ -27,6 +28,7 @@ rand_r(unsigned int* seedp)
     return (int)value;
 }
 
+#ifndef UBPF_CUSTOM_ALLOCATOR
 int
 vasprintf(char** strp, const char* fmt, va_list ap)
 {
@@ -44,3 +46,4 @@ vasprintf(char** strp, const char* fmt, va_list ap)
 
     return vsprintf_s(*strp, buffer_size, fmt, ap);
 }
+#endif

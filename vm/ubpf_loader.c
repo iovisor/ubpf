@@ -213,7 +213,7 @@ ubpf_load_elf_ex(struct ubpf_vm* vm, const void* elf, size_t elf_size, const cha
     /*
      * Be conservative and assume that each of the symbols represents a function.
      */
-    relocated_functions = (struct relocated_function**)calloc(total_symbols, sizeof(struct relocated_function*));
+    relocated_functions = (struct relocated_function**)ubpf_calloc(total_symbols, sizeof(struct relocated_function*));
 
     if (relocated_functions == NULL) {
         *errmsg = ubpf_error("could not allocate memory for storing information about relocated functions");
@@ -267,10 +267,11 @@ ubpf_load_elf_ex(struct ubpf_vm* vm, const void* elf, size_t elf_size, const cha
 
         struct relocated_function* rfp = NULL;
         if (is_main_function || is_default_main_function) {
-            rfp = relocated_functions[0] = (struct relocated_function*)calloc(1, sizeof(struct relocated_function));
+            rfp = relocated_functions[0] =
+                (struct relocated_function*)ubpf_calloc(1, sizeof(struct relocated_function));
         } else {
             rfp = relocated_functions[total_functions++] =
-                (struct relocated_function*)calloc(1, sizeof(struct relocated_function));
+                (struct relocated_function*)ubpf_calloc(1, sizeof(struct relocated_function));
         }
         if (rfp == NULL) {
             *errmsg = ubpf_error("could not allocate space to store metadata about a relocated function");
@@ -284,7 +285,7 @@ ubpf_load_elf_ex(struct ubpf_vm* vm, const void* elf, size_t elf_size, const cha
         goto error;
     }
 
-    linked_program = (char*)calloc(linked_program_size, sizeof(char));
+    linked_program = (char*)ubpf_calloc(linked_program_size, sizeof(char));
     if (!linked_program) {
         *errmsg = ubpf_error("failed to allocate memory for the linked program");
         goto error;
@@ -608,15 +609,15 @@ ubpf_load_elf_ex(struct ubpf_vm* vm, const void* elf, size_t elf_size, const cha
 error:
     for (uint i = 0; i < total_functions; i++) {
         if (relocated_functions[i] != NULL) {
-            free(relocated_functions[i]);
+            ubpf_free(relocated_functions[i]);
         }
     }
-    free(relocated_functions);
+    ubpf_free(relocated_functions);
 
     if (load_success > 0) {
         load_success = ubpf_load(vm, linked_program, linked_program_size, errmsg);
     }
-    free(linked_program);
+    ubpf_free(linked_program);
     return load_success;
 }
 

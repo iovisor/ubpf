@@ -26,6 +26,12 @@
 #include <ubpf.h>
 #include "ebpf.h"
 
+#ifndef UBPF_CUSTOM_ALLOCATOR
+#define ubpf_malloc malloc
+#define ubpf_calloc calloc
+#define ubpf_free free
+#endif
+
 #define UNUSED_PARAMETER(x) ((void)x)
 #define UNUSED_LOCAL(x) ((void)x)
 

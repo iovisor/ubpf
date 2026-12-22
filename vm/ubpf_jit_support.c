@@ -78,11 +78,11 @@ initialize_jit_state_result(
     state->offset = 0;
     state->size = size;
     state->buf = buffer;
-    state->pc_locs = calloc(UBPF_MAX_INSTS + 1, sizeof(state->pc_locs[0]));
-    state->jumps = calloc(UBPF_MAX_INSTS, sizeof(state->jumps[0]));
-    state->loads = calloc(UBPF_MAX_INSTS, sizeof(state->loads[0]));
-    state->leas = calloc(UBPF_MAX_INSTS, sizeof(state->leas[0]));
-    state->local_calls = calloc(UBPF_MAX_INSTS, sizeof(state->local_calls[0]));
+    state->pc_locs = ubpf_calloc(UBPF_MAX_INSTS + 1, sizeof(state->pc_locs[0]));
+    state->jumps = ubpf_calloc(UBPF_MAX_INSTS, sizeof(state->jumps[0]));
+    state->loads = ubpf_calloc(UBPF_MAX_INSTS, sizeof(state->loads[0]));
+    state->leas = ubpf_calloc(UBPF_MAX_INSTS, sizeof(state->leas[0]));
+    state->local_calls = ubpf_calloc(UBPF_MAX_INSTS, sizeof(state->local_calls[0]));
     state->num_jumps = 0;
     state->num_loads = 0;
     state->num_leas = 0;
@@ -103,15 +103,15 @@ void
 release_jit_state_result(struct jit_state* state, struct ubpf_jit_result* compile_result)
 {
     UNUSED_PARAMETER(compile_result);
-    free(state->pc_locs);
+    ubpf_free(state->pc_locs);
     state->pc_locs = NULL;
-    free(state->jumps);
+    ubpf_free(state->jumps);
     state->jumps = NULL;
-    free(state->loads);
+    ubpf_free(state->loads);
     state->loads = NULL;
-    free(state->leas);
+    ubpf_free(state->leas);
     state->leas = NULL;
-    free(state->local_calls);
+    ubpf_free(state->local_calls);
     state->local_calls = NULL;
 }
 

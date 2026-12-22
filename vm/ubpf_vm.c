@@ -101,24 +101,24 @@ ubpf_set_error_print(struct ubpf_vm* vm, int (*error_printf)(FILE* stream, const
 struct ubpf_vm*
 ubpf_create(void)
 {
-    struct ubpf_vm* vm = calloc(1, sizeof(*vm));
+    struct ubpf_vm* vm = ubpf_calloc(1, sizeof(*vm));
     if (vm == NULL) {
         return NULL;
     }
 
-    vm->ext_funcs = calloc(MAX_EXT_FUNCS, sizeof(*vm->ext_funcs));
+    vm->ext_funcs = ubpf_calloc(MAX_EXT_FUNCS, sizeof(*vm->ext_funcs));
     if (vm->ext_funcs == NULL) {
         ubpf_destroy(vm);
         return NULL;
     }
 
-    vm->ext_func_names = calloc(MAX_EXT_FUNCS, sizeof(*vm->ext_func_names));
+    vm->ext_func_names = ubpf_calloc(MAX_EXT_FUNCS, sizeof(*vm->ext_func_names));
     if (vm->ext_func_names == NULL) {
         ubpf_destroy(vm);
         return NULL;
     }
 
-    vm->local_func_stack_usage = calloc(UBPF_MAX_INSTS, sizeof(struct ubpf_stack_usage));
+    vm->local_func_stack_usage = ubpf_calloc(UBPF_MAX_INSTS, sizeof(struct ubpf_stack_usage));
     if (vm->local_func_stack_usage == NULL) {
         ubpf_destroy(vm);
         return NULL;
@@ -155,11 +155,11 @@ void
 ubpf_destroy(struct ubpf_vm* vm)
 {
     ubpf_unload_code(vm);
-    free(vm->int_funcs);
-    free(vm->ext_funcs);
-    free(vm->ext_func_names);
-    free(vm->local_func_stack_usage);
-    free(vm);
+    ubpf_free(vm->int_funcs);
+    ubpf_free(vm->ext_funcs);
+    ubpf_free(vm->ext_func_names);
+    ubpf_free(vm->local_func_stack_usage);
+    ubpf_free(vm);
 }
 
 external_function_t
@@ -328,7 +328,7 @@ ubpf_load(struct ubpf_vm* vm, const void* code, uint32_t code_len, char** errmsg
         }
     } else {
         // Use malloc for writable bytecode
-        vm->insts = malloc(code_len);
+        vm->insts = ubpf_malloc(code_len);
         if (vm->insts == NULL) {
             *errmsg = ubpf_error("out of memory");
             return -1;
@@ -338,14 +338,14 @@ ubpf_load(struct ubpf_vm* vm, const void* code, uint32_t code_len, char** errmsg
 
     vm->num_insts = code_len / sizeof(vm->insts[0]);
 
-    vm->int_funcs = (bool*)calloc(vm->num_insts, sizeof(bool));
+    vm->int_funcs = (bool*)ubpf_calloc(vm->num_insts, sizeof(bool));
     if (!vm->int_funcs) {
         *errmsg = ubpf_error("out of memory");
         // Clean up vm->insts allocation
         if (vm->readonly_bytecode_enabled) {
             munmap(vm->insts, vm->insts_alloc_size);
         } else {
-            free(vm->insts);
+            ubpf_free(vm->insts);
         }
         vm->insts = NULL;
         vm->insts_alloc_size = 0;
@@ -376,7 +376,7 @@ ubpf_load(struct ubpf_vm* vm, const void* code, uint32_t code_len, char** errmsg
             vm->insts = NULL;
             vm->insts_alloc_size = 0;
             vm->num_insts = 0;
-            free(vm->int_funcs);
+            ubpf_free(vm->int_funcs);
             vm->int_funcs = NULL;
             return -1;
         }
@@ -390,8 +390,8 @@ ubpf_unload_code(struct ubpf_vm* vm)
 {
 
     // Reset the stack usage amounts when code is unloaded.
-    free(vm->local_func_stack_usage);
-    vm->local_func_stack_usage = calloc(UBPF_MAX_INSTS, sizeof(struct ubpf_stack_usage));
+    ubpf_free(vm->local_func_stack_usage);
+    vm->local_func_stack_usage = ubpf_calloc(UBPF_MAX_INSTS, sizeof(struct ubpf_stack_usage));
 
     if (vm->jitted) {
         munmap(vm->jitted, vm->jitted_size);
@@ -402,13 +402,13 @@ ubpf_unload_code(struct ubpf_vm* vm)
         if (vm->readonly_bytecode_enabled) {
             munmap(vm->insts, vm->insts_alloc_size);
         } else {
-            free(vm->insts);
+            ubpf_free(vm->insts);
         }
         vm->insts = NULL;
         vm->num_insts = 0;
         vm->insts_alloc_size = 0;
     }
-    free(vm->int_funcs);
+    ubpf_free(vm->int_funcs);
     vm->int_funcs = NULL;
 }
 
@@ -830,7 +830,7 @@ ubpf_exec_ex(
     };
 
     if (vm->undefined_behavior_check_enabled) {
-        shadow_stack = calloc(stack_length / 8, 1);
+        shadow_stack = ubpf_calloc(stack_length / 8, 1);
         if (!shadow_stack) {
             return_value = -1;
             goto cleanup;
@@ -1769,7 +1769,7 @@ ubpf_exec_ex(
 
 cleanup:
     if (shadow_stack) {
-        free(shadow_stack);
+        ubpf_free(shadow_stack);
     }
     return return_value;
 }
@@ -1780,7 +1780,7 @@ ubpf_exec(const struct ubpf_vm* vm, void* mem, size_t mem_len, uint64_t* bpf_ret
 // Windows Kernel mode limits stack usage to 12K, so we need to allocate it dynamically.
 #if defined(NTDDI_VERSION) && defined(WINNT)
     uint64_t* stack = NULL;
-    stack = calloc(UBPF_EBPF_STACK_SIZE, 1);
+    stack = ubpf_calloc(UBPF_EBPF_STACK_SIZE, 1);
     if (!stack) {
         return -1;
     }
@@ -1789,7 +1789,7 @@ ubpf_exec(const struct ubpf_vm* vm, void* mem, size_t mem_len, uint64_t* bpf_ret
 #endif
     int result = ubpf_exec_ex(vm, mem, mem_len, bpf_return_value, (uint8_t*)stack, UBPF_EBPF_STACK_SIZE);
 #if defined(NTDDI_VERSION) && defined(WINNT)
-    free(stack);
+    ubpf_free(stack);
 #endif
     return result;
 }
@@ -2255,9 +2255,21 @@ ubpf_error(const char* fmt, ...)
     char* msg;
     va_list ap;
     va_start(ap, fmt);
+#ifdef UBPF_CUSTOM_ALLOCATOR
+    va_list copy;
+    va_copy(copy, ap);
+    int len = vsnprintf(NULL, 0, fmt, copy);
+    va_end(copy);
+    msg = len < 0 ? NULL : ubpf_malloc((size_t)len + 1);
+    if (msg && vsnprintf(msg, (size_t)len + 1, fmt, ap) != len) {
+        ubpf_free(msg);
+        msg = NULL;
+    }
+#else
     if (vasprintf(&msg, fmt, ap) < 0) {
         msg = NULL;
     }
+#endif
     va_end(ap);
     return msg;
 }
@@ -2487,7 +2499,7 @@ static bool check_for_self_contained_sub_programs(const struct ebpf_inst* insts,
     sub_program_count = local_call_count + 1;
 
     // Allocate memory for the sub-program start indices.
-    sub_program_start_indices = calloc(sub_program_count, sizeof(uint32_t));
+    sub_program_start_indices = ubpf_calloc(sub_program_count, sizeof(uint32_t));
     if (sub_program_start_indices == NULL) {
         *errmsg = ubpf_error("failed to allocate memory for sub-program start indices");
         goto exit;
@@ -2572,6 +2584,6 @@ static bool check_for_self_contained_sub_programs(const struct ebpf_inst* insts,
     result = true;
 
 exit:
-    free(sub_program_start_indices);
+    ubpf_free(sub_program_start_indices);
     return result;
 }

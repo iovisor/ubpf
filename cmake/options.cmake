@@ -12,6 +12,7 @@ if(PLATFORM_LINUX OR PLATFORM_MACOS)
   option(UBPF_ENABLE_LIBFUZZER "Set to true to enable the libfuzzer")
 endif()
 
+option(UBPF_CUSTOM_ALLOCATOR "Use application-provided heap allocation functions" OFF)
 option(UBPF_DISABLE_RETPOLINES "Disable retpoline security on indirect calls and jumps")
 option(UBPF_ENABLE_INSTALL "Set to true to enable the install targets")
 option(UBPF_ENABLE_TESTS "Set to true to enable tests")
