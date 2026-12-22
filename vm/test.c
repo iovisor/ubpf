@@ -354,6 +354,8 @@ main(int argc, char** argv)
      */
 #if defined(UBPF_HAS_ELF_H)
     bool elf = code_len >= SELFMAG && !memcmp(code, ELFMAG, SELFMAG);
+#else
+    (void)main_function_name;
 #endif
 
     char* errmsg;

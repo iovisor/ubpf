@@ -2276,19 +2276,26 @@ ubpf_get_registers(const struct ubpf_vm* vm)
 }
 
 #else
+static void
+warn_registers_unavailable(const struct ubpf_vm* vm)
+{
+    if (vm && vm->error_printf) {
+        vm->error_printf(
+            stderr, "uBPF warning: registers are not exposed in release mode. Please recompile in debug mode\n");
+    }
+}
+
 void
 ubpf_set_registers(struct ubpf_vm* vm, uint64_t* regs)
 {
-    (void)vm;
     (void)regs;
-    fprintf(stderr, "uBPF warning: registers are not exposed in release mode. Please recompile in debug mode\n");
+    warn_registers_unavailable(vm);
 }
 
 uint64_t*
 ubpf_get_registers(const struct ubpf_vm* vm)
 {
-    (void)vm;
-    fprintf(stderr, "uBPF warning: registers are not exposed in release mode. Please recompile in debug mode\n");
+    warn_registers_unavailable(vm);
     return NULL;
 }
 #endif

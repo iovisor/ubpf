@@ -12,16 +12,18 @@
 include("CheckLibraryExists")
 include("GNUInstallDirs")
 
-find_path(UBPF_ELF_H_PATH "elf.h" NO_CACHE)
-if(UBPF_ELF_H_PATH)
-  set(UBPF_HAS_ELF_H true)
-elseif(PLATFORM_MACOS)
-  message(WARNING "ubpf - using compat ELF support for macOS.")
-  set(UBPF_ELF_H_PATH_COMPAT "${PROJECT_SOURCE_DIR}/compat/macOS/")
-  set(UBPF_HAS_ELF_H_COMPAT true)
-  set(UBPF_HAS_ELF_H true)
-else()
-  message(WARNING "ubpf - elf.h was not found, disabling ELF support")
+if(UBPF_ENABLE_ELF_LOADER)
+  find_path(UBPF_ELF_H_PATH "elf.h" NO_CACHE)
+  if(UBPF_ELF_H_PATH)
+    set(UBPF_HAS_ELF_H true)
+  elseif(PLATFORM_MACOS)
+    message(WARNING "ubpf - using compat ELF support for macOS.")
+    set(UBPF_ELF_H_PATH_COMPAT "${PROJECT_SOURCE_DIR}/compat/macOS/")
+    set(UBPF_HAS_ELF_H_COMPAT true)
+    set(UBPF_HAS_ELF_H true)
+  else()
+    message(WARNING "ubpf - elf.h was not found, disabling ELF support")
+  endif()
 endif()
 
 configure_file(
@@ -46,7 +48,7 @@ add_library("ubpf"
   ubpf_jit_support.h
   ubpf_jit_x86_64.c
   ubpf_safe.c
-  ubpf_loader.c
+  $<$<BOOL:${UBPF_ENABLE_ELF_LOADER}>:ubpf_loader.c>
   ubpf_vm.c
 )
 
