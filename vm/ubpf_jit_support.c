@@ -91,7 +91,7 @@ initialize_jit_state_result(
     state->jit_mode = jit_mode;
     state->bpf_function_prolog_size = 0;
 
-    if (!state->pc_locs || !state->jumps || !state->loads || !state->leas) {
+    if (!state->pc_locs || !state->jumps || !state->loads || !state->leas || !state->local_calls) {
         *errmsg = ubpf_error("Could not allocate space needed to JIT compile eBPF program");
         return -1;
     }
