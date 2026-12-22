@@ -1,20 +1,13 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 """
 Expand testcase into individual files
 """
-import os
-import sys
-import struct
-import testdata
 import argparse
+import os
+import struct
 
-ROOT_DIR = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..")
-if os.path.exists(os.path.join(ROOT_DIR, "ubpf")):
-    # Running from source tree
-    sys.path.insert(0, ROOT_DIR)
+import testdata
 
-import ubpf.assembler
-import ubpf.disassembler
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -48,20 +41,14 @@ def main():
                 len(data['mem'])) # length
             + data['mem'])
 
-    if 'raw' in data:
-        code = b''.join(struct.pack("=Q", x) for x in data['raw'])
-    elif 'asm' in data:
-        code = ubpf.assembler.assemble(data['asm'])
-    else:
-        code = None
-
+    code = testdata.bytecode(data) if 'raw' in data or 'asm' in data else None
     if code:
         writefile('code', code)
 
     if 'asm' in data:
         writefile('asm', data['asm'].encode())
     elif code:
-        writefile('asm', ubpf.disassembler.disassemble(code))
+        writefile('asm', testdata.disassemble(code).encode())
 
     if 'pyelf' in data:
         from test_elf import generate_elf

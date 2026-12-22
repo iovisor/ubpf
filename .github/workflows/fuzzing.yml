@@ -110,7 +110,7 @@ jobs:
 
     - name: Generate dictionary
       run: |
-        python ubpf/dictionary_generator.py >build/bin/dictionary.txt
+        python libfuzzer/dictionary_generator.py >build/bin/dictionary.txt
 
     - name: Upload fuzzer as artifacts
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -166,7 +166,7 @@ jobs:
 
     - name: Generate dictionary
       run: |
-        python ubpf\dictionary_generator.py >build\bin\RelWithDebInfo\dictionary.txt
+        python libfuzzer\dictionary_generator.py >build\bin\RelWithDebInfo\dictionary.txt
 
     - name: Gather dependencies
       shell: pwsh
