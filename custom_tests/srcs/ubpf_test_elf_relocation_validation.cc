@@ -18,7 +18,13 @@ extern "C"
 // Little-endian ELF64 with null, .text, .strtab, and .symtab sections.
 // Entry calls a second local function through a relocation at offset zero.
 static std::vector<uint8_t>
-build_elf(uint32_t string_table, uint64_t relocation_offset, uint32_t relocation_type, uint32_t relocation_section)
+build_elf(
+    uint32_t string_table,
+    uint64_t relocation_offset,
+    uint32_t relocation_type,
+    uint32_t relocation_section,
+    uint16_t callee_section,
+    uint32_t symbol_table)
 {
     std::vector<uint8_t> elf;
     auto put = [&](uint64_t value, unsigned bytes) {
@@ -73,7 +79,7 @@ build_elf(uint32_t string_table, uint64_t relocation_offset, uint32_t relocation
     section(1, 1, 6, text_offset, sizeof(text), 0, 0, 8, 0);
     section(7, 3, 0, strings_offset, sizeof(strings), 0, 0, 1, 0);
     section(15, 2, 0, symbols_offset, 72, string_table, 1, 8, 24);
-    section(23, 9, 0, symbols_offset + 72, 16, 3, relocation_section, 8, 16);
+    section(23, 9, 0, symbols_offset + 72, 16, symbol_table, relocation_section, 8, 16);
     elf.insert(elf.end(), std::begin(text), std::end(text));
     elf.insert(elf.end(), std::begin(strings), std::end(strings));
     elf.resize(symbols_offset + 24, 0); // Alignment padding and null symbol.
@@ -86,7 +92,7 @@ build_elf(uint32_t string_table, uint64_t relocation_offset, uint32_t relocation
     put(34, 4); // "callee"
     put(0x12, 1);
     put(0, 1);
-    put(1, 2);
+    put(callee_section, 2);
     put(16, 8);
     put(16, 8);
     put(relocation_offset, 8);
@@ -105,10 +111,16 @@ main()
         uint32_t type;
         uint32_t target_section;
         const char* error;
+        uint16_t callee_section = 1;
+        uint32_t symbol_table = 3;
     };
     const test_case cases[] = {
         {"valid", 2, 0, 10, 1, nullptr},
         {"legacy relocation", 2, 0, 2, 1, nullptr},
+        {"target section at end", 2, 0, 10, 5, "bad relocation target section index"},
+        {"target section beyond end", 2, 0, 10, UINT32_MAX, "bad relocation target section index"},
+        {"symbol table beyond end", 2, 0, 10, 1, "bad symbol table section index", 1, UINT32_MAX},
+        {"callee section at end", 2, 0, 10, 1, "a function symbol contained a bad section index", 5},
         {"string table beyond end", 30, 0, 10, 1, "bad string table section index"},
         {"string table at end", 5, 0, 10, 1, "bad string table section index"},
         {"string table wrong type", 1, 0, 10, 1, "bad string table section index"},
@@ -120,14 +132,16 @@ main()
         {"non-executable relocation ignored", 2, 0, 3, 2, nullptr},
     };
     int failures = 0;
-    for (auto profile : {UBPF_EXECUTION_PROFILE_LEGACY, UBPF_EXECUTION_PROFILE_SAFE}) {
+    const auto profiles = {UBPF_EXECUTION_PROFILE_LEGACY, UBPF_EXECUTION_PROFILE_SAFE};
+    for (auto profile : profiles) {
         for (const auto& test : cases) {
             std::unique_ptr<ubpf_vm, decltype(&ubpf_destroy)> vm(ubpf_create(), ubpf_destroy);
             if (!vm || ubpf_set_execution_profile(vm.get(), profile) != 0) {
                 std::cerr << "Failed to create/configure VM\n";
                 return 1;
             }
-            auto elf = build_elf(test.string_table, test.offset, test.type, test.target_section);
+            auto elf = build_elf(
+                test.string_table, test.offset, test.type, test.target_section, test.callee_section, test.symbol_table);
             char* errmsg = nullptr;
             int status = ubpf_load_elf(vm.get(), elf.data(), elf.size(), &errmsg);
             bool expected = test.error ? status < 0 && errmsg && std::strcmp(errmsg, test.error) == 0 : status == 0;
@@ -149,7 +163,7 @@ main()
     if (failures) {
         return 1;
     }
-    std::cout << "PASS: 22 relocation checks\n";
+    std::cout << "PASS: " << std::size(cases) * profiles.size() << " relocation checks\n";
     return 0;
 }
 
