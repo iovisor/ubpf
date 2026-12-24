@@ -141,10 +141,13 @@ struct ubpf_vm
 #endif
 };
 
+#define UBPF_CALLEE_SAVED_MASK (0xfu << BPF_REG_6)
+
 struct ubpf_stack_frame
 {
     uint16_t stack_usage;
     uint16_t return_address;
+    uint16_t saved_mask;         // Initialization bits for R6-R9.
     uint64_t saved_registers[4]; // R6-R9 callee-saved per RFC 9669
 };
 
