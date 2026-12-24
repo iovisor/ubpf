@@ -1627,6 +1627,10 @@ ubpf_exec_ex(
                 reg[BPF_REG_7] = stack_frames[stack_frame_index].saved_registers[1];
                 reg[BPF_REG_8] = stack_frames[stack_frame_index].saved_registers[2];
                 reg[BPF_REG_9] = stack_frames[stack_frame_index].saved_registers[3];
+                if (vm->undefined_behavior_check_enabled) {
+                    shadow_registers =
+                        (shadow_registers & ~UBPF_CALLEE_SAVED_MASK) | stack_frames[stack_frame_index].saved_mask;
+                }
                 reg[BPF_REG_10] += stack_frames[stack_frame_index].stack_usage;
                 break;
             }
@@ -1665,6 +1669,9 @@ ubpf_exec_ex(
                 stack_frames[stack_frame_index].saved_registers[1] = reg[BPF_REG_7];
                 stack_frames[stack_frame_index].saved_registers[2] = reg[BPF_REG_8];
                 stack_frames[stack_frame_index].saved_registers[3] = reg[BPF_REG_9];
+                if (vm->undefined_behavior_check_enabled) {
+                    stack_frames[stack_frame_index].saved_mask = shadow_registers & UBPF_CALLEE_SAVED_MASK;
+                }
                 stack_frames[stack_frame_index].return_address = pc;
 
                 reg[BPF_REG_10] -= stack_frames[stack_frame_index].stack_usage;
