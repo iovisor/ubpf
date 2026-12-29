@@ -24,10 +24,26 @@ echo "Extracting memory-$hash..."
 dd if=$1 of=$path/memory-$hash bs=1 skip=$((4 + $length)) 2> /dev/null
 
 echo "Disassembling program-$hash..."
-# Unassembly program using bin/ubpf-disassembler
-bin/ubpf-disassembler $path/program-$hash > $path/program-$hash.asm
+tool_dir=${BPF_CONFORMANCE_BIN:-"$(dirname "$0")/../build/external/bpf_conformance/bin"}
+disasm="$tool_dir/bpf_disasm"
+if [[ -z ${BPF_CONFORMANCE_BIN:-} && ! -x "$disasm" ]]; then
+    disasm=bpf_disasm
+fi
+# Stream a .data file to avoid the argument-size limit of --program.
+program="$path/program-$hash"
+size=$(wc -c < "$program")
+if (( size == 0 || size % 8 != 0 )); then
+    echo "Expected a nonempty sequence of 8-byte BPF instructions" >&2
+    exit 1
+fi
+set -o pipefail
+"$disasm" --file <(
+    echo "-- raw"
+    od -An -v -tx8 "$program" | awk '{for (i=1; i<=NF; i++) print "0x" $i}'
+    printf '%s\n' '-- result' 0
+) | sed -E 's/^[[:space:]]*[0-9]+: //' > "$program.asm" || exit 1
 
-echo "Program size: $(stat -c %s $path/program-$hash)"
+echo "Program size: $size"
 echo "Memory size: $(stat -c %s $path/memory-$hash)"
 
 echo "Disassembled program:"
