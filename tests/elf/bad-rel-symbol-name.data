@@ -1,4 +1,4 @@
 -- pyelf
 sqrti_sym.st_name = 100
 -- error
-Failed to load code: bad symbol name
+Failed to load code: a relocation's symbol contained a bad name
