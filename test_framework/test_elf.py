@@ -9,7 +9,6 @@ from nose.plugins.skip import Skip, SkipTest
 from elftools.construct import Container
 from elftools.elf.constants import SH_FLAGS
 import testdata
-import ubpf.assembler
 VM = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "vm", "test")
 
 def template():
@@ -102,13 +101,11 @@ def template():
         sh_entsize=16))
 
     # return sqrti(42*42)
-    asm = """
-mov %r1, 1764
-call 0xffffffff
-exit
-"""
-
-    text = ubpf.assembler.assemble(asm)
+    text = b''.join([
+        struct.pack('<BBhi', 0xb7, 1, 0, 1764),  # mov %r1, 1764
+        struct.pack('<BBhi', 0x85, 0, 0, -1),    # call sqrti (relocated below)
+        struct.pack('<BBhi', 0x95, 0, 0, 0),     # exit
+    ])
 
     add("text", text)
     add("strtab", b"\0.text\0.strtab\0.symtab\0.rel\0sqrti\0")

@@ -17,8 +17,9 @@ This project aims to create an Apache-licensed library for executing eBPF progra
 
 [API Documentation](https://iovisor.github.io/ubpf)
 
-This project includes an eBPF assembler, disassembler, interpreter (for all platforms),
-and JIT compiler (for x86-64 and Arm64 targets).
+uBPF includes an interpreter for all platforms and a JIT compiler for x86-64 and Arm64.
+The [bpf_conformance](https://github.com/microsoft/bpf-conformance) submodule
+provides the [assembler and disassembler](#assembler-and-disassembler).
 
 ## Safe Execution Profile
 
@@ -122,6 +123,40 @@ A build system for compiling and testing ubpf is generated for Windows, Linux an
 cmake -S . -B build -DUBPF_ENABLE_TESTS=true
 cmake --build build --config Debug
 ```
+
+### Assembler and disassembler
+
+With `UBPF_SKIP_EXTERNAL` off, the test build includes `bpf_asm` and `bpf_disasm`.
+When CMake finds Python 3.7 or later, CTest also runs `ubpf_assembler` to check
+the uBPF fixtures against their raw bytes and verify assembly round trips.
+The check uses only the Python standard library.
+
+To build the tools and run this check separately after configuring CMake, run
+
+```bash
+cmake --build build --target Conformance-build
+export BPF_CONFORMANCE_BIN="$PWD/build/external/bpf_conformance/bin"
+printf 'mov %%r0, 42\nexit\n' | "$BPF_CONFORMANCE_BIN/bpf_asm" --stdin --raw > program.bin
+"$BPF_CONFORMANCE_BIN/bpf_disasm" --file tests/ldxsb-positive.data
+(cd build && ctest -R '^ubpf_assembler$' --output-on-failure)
+```
+
+Use one instruction per line and separate operands with a comma and a space.
+Put labels on separate lines. The bundled `bpf_asm` ignores instructions on
+label lines, so the Python test framework rejects that syntax.
+Avoid naming a label `exit` because the first `exit` instruction defines it
+implicitly. The assembler can also accept numeric operands with trailing text.
+Use a signed offset such as `call local +1` or a label for local calls.
+
+`bpf_asm` emits hexadecimal text by default. Use `--raw` for binary output.
+`bpf_disasm` takes a test case with `--file` or space-separated hex bytes with
+`--program`.
+
+CTest selects the tools from the active build. When running
+`python3 -m unittest test_assembler` from `test_framework/` directly, the tests
+search `build/external/bpf_conformance/bin` and then `PATH`. Set
+`BPF_CONFORMANCE_BIN` to override both locations, for example to select a
+configuration-specific directory on Windows.
 
 ### Using CMake Presets
 

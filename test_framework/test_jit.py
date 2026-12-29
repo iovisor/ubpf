@@ -1,11 +1,9 @@
 import os
 import platform
 import tempfile
-import struct
 import re
 from subprocess import Popen, PIPE
 from nose.plugins.skip import Skip, SkipTest
-import ubpf.assembler
 import testdata
 VM = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "vm", "test")
 try:
@@ -35,10 +33,7 @@ def check_datafile(filename):
     if 'no jit' in data:
         raise SkipTest("JIT disabled for this testcase (%s)" % data['no jit'])
 
-    if 'raw' in data:
-        code = b''.join(struct.pack("=Q", x) for x in data['raw'])
-    else:
-        code = ubpf.assembler.assemble(data['asm'])
+    code = testdata.bytecode(data)
 
     memfile = None
 
