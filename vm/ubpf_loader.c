@@ -196,6 +196,10 @@ ubpf_load_elf_ex(struct ubpf_vm* vm, const void* elf, size_t elf_size, const cha
     for (i = 0; i < section_count; i++) {
         const Elf64_Shdr* shdr = sections[i].shdr;
         if (shdr->sh_type == SHT_SYMTAB) {
+            if (shdr->sh_link >= (uint32_t)section_count || sections[shdr->sh_link].shdr->sh_type != SHT_STRTAB) {
+                *errmsg = ubpf_error("bad string table section index");
+                goto error;
+            }
             symbols = (Elf64_Sym*)sections[i].data;
             symtab_size = sections[i].size;
             break;
@@ -239,7 +243,7 @@ ubpf_load_elf_ex(struct ubpf_vm* vm, const void* elf, size_t elf_size, const cha
         }
         rf.name = strtab_data + sym->st_name;
 
-        if (sym->st_shndx > section_count) {
+        if (sym->st_shndx >= section_count) {
             *errmsg = ubpf_error("a function symbol contained a bad section index");
             goto error;
         }
@@ -308,8 +312,13 @@ ubpf_load_elf_ex(struct ubpf_vm* vm, const void* elf, size_t elf_size, const cha
         }
 
         /* the sh_info field is the index of the section to which these relocations apply. */
-        int relo_applies_to_section = relo_section->shdr->sh_info;
-        int relo_symtab_idx = relo_section->shdr->sh_link;
+        uint32_t relo_applies_to_section = relo_section->shdr->sh_info;
+        uint32_t relo_symtab_idx = relo_section->shdr->sh_link;
+
+        if (relo_applies_to_section >= (uint32_t)section_count) {
+            *errmsg = ubpf_error("bad relocation target section index");
+            goto error;
+        }
 
         /* Right now the loader only handles relocations that are applied to an executable section. */
         if (sections[relo_applies_to_section].shdr->sh_type != SHT_PROGBITS ||
@@ -318,12 +327,17 @@ ubpf_load_elf_ex(struct ubpf_vm* vm, const void* elf, size_t elf_size, const cha
         }
         const Elf64_Rel* rs = relo_section->data;
 
-        if (relo_symtab_idx >= section_count) {
+        if (relo_symtab_idx >= (uint32_t)section_count) {
             *errmsg = ubpf_error("bad symbol table section index");
             goto error;
         }
 
         section* relo_symtab = &sections[relo_symtab_idx];
+        if (relo_symtab->shdr->sh_link >= (uint32_t)section_count ||
+            sections[relo_symtab->shdr->sh_link].shdr->sh_type != SHT_STRTAB) {
+            *errmsg = ubpf_error("bad string table section index");
+            goto error;
+        }
         const Elf64_Sym* relo_syms = relo_symtab->data;
         uint32_t relo_symtab_num_syms = relo_symtab->size / sizeof(relo_syms[0]);
 
@@ -332,6 +346,13 @@ ubpf_load_elf_ex(struct ubpf_vm* vm, const void* elf, size_t elf_size, const cha
             /* Copy rs[j] as it may not be appropriately aligned */
             Elf64_Rel relocation;
             memcpy(&relocation, rs + j, sizeof(Elf64_Rel));
+
+            section* source_section = &sections[relo_applies_to_section];
+            if (relocation.r_offset % sizeof(struct ebpf_inst) != 0 || relocation.r_offset > source_section->size ||
+                source_section->size - relocation.r_offset < sizeof(struct ebpf_inst)) {
+                *errmsg = ubpf_error("bad relocation offset");
+                goto error;
+            }
 
             if (ELF64_R_SYM(relocation.r_info) >= relo_symtab_num_syms) {
                 *errmsg = ubpf_error("a relocation contained a bad symbol index");
@@ -358,14 +379,17 @@ ubpf_load_elf_ex(struct ubpf_vm* vm, const void* elf, size_t elf_size, const cha
             for (uint i = 0; i < total_functions; i++) {
                 if (sections[relo_applies_to_section].shdr == relocated_functions[i]->shdr &&
                     relocation.r_offset >= relocated_functions[i]->native_section_start &&
-                    relocation.r_offset < relocated_functions[i]->native_section_start + relocated_functions[i]->size) {
+                    relocation.r_offset - relocated_functions[i]->native_section_start < relocated_functions[i]->size &&
+                    relocated_functions[i]->size -
+                            (relocation.r_offset - relocated_functions[i]->native_section_start) >=
+                        sizeof(struct ebpf_inst)) {
                     source_function = relocated_functions[i];
                     break;
                 }
             }
 
             if (!source_function) {
-                *errmsg = ubpf_error("a relocation's symbol contained a bad name");
+                *errmsg = ubpf_error("bad relocation offset");
                 goto error;
             }
 
@@ -374,11 +398,6 @@ ubpf_load_elf_ex(struct ubpf_vm* vm, const void* elf, size_t elf_size, const cha
                  ebpf_inst*)(source_function->linked_data + (relocation.r_offset - source_function->native_section_start));
             uint64_t applies_to_inst_index =
                 source_function->landed + ((relocation.r_offset - source_function->native_section_start) / 8);
-
-            if (!source_function) {
-                *errmsg = ubpf_error("an instruction with relocation is not in a function");
-                goto error;
-            }
 
             switch (ELF64_R_TYPE(relocation.r_info)) {
             case R_BPF_64_64: {
@@ -491,10 +510,8 @@ ubpf_load_elf_ex(struct ubpf_vm* vm, const void* elf, size_t elf_size, const cha
                 break;
             }
             default:
-                printf(
-                    "Warning: bad relocation type %llu; skipping.\n",
-                    (long long unsigned)ELF64_R_TYPE(relocation.r_info));
-                break;
+                *errmsg = ubpf_error("bad relocation type %u", (unsigned)ELF64_R_TYPE(relocation.r_info));
+                goto error;
             }
         }
     }
