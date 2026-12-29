@@ -246,7 +246,7 @@ ubpf_load_elf_ex(struct ubpf_vm* vm, const void* elf, size_t elf_size, const cha
         rf.shdr = sections[sym->st_shndx].shdr;
 
         if (rf.shdr->sh_type != SHT_PROGBITS || rf.shdr->sh_flags != (SHF_ALLOC | SHF_EXECINSTR)) {
-            *errmsg = ubpf_error("function symbol %s points to a non-executable section", sym->st_name);
+            *errmsg = ubpf_error("function symbol %s points to a non-executable section", rf.name);
             goto error;
         }
 
