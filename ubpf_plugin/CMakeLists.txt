@@ -17,6 +17,22 @@ add_executable(
 
 add_dependencies(ubpf_plugin Conformance-build)
 
+find_package(Python3 3.7 QUIET COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+    set(conformance_bin "${CMAKE_BINARY_DIR}/external/bpf_conformance/bin")
+    if(CMAKE_CONFIGURATION_TYPES)
+        string(APPEND conformance_bin "/$<CONFIG>")
+    endif()
+    add_test(
+        NAME ubpf_assembler
+        COMMAND Python3::Interpreter -B -m unittest test_assembler
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/test_framework"
+    )
+    set_tests_properties(ubpf_assembler PROPERTIES ENVIRONMENT "BPF_CONFORMANCE_BIN=${conformance_bin}")
+else()
+    message(STATUS "Skipping uBPF assembly tests because Python 3.7 or later was not found")
+endif()
+
 target_include_directories("ubpf_plugin" PRIVATE
     "${CMAKE_SOURCE_DIR}/vm"
     "${CMAKE_BINARY_DIR}/vm"

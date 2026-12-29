@@ -27,6 +27,8 @@ if(NOT UBPF_SKIP_EXTERNAL)
       INSTALL_COMMAND ""
       SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/external/bpf_conformance
       BINARY_DIR ${CMAKE_CURRENT_BINARY_DIR}/external/bpf_conformance
+      # Let the subproject check for changes after a submodule update.
+      BUILD_ALWAYS TRUE
       EXCLUDE_FROM_ALL true
       STEP_TARGETS build)
 endif()
