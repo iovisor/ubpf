@@ -458,6 +458,7 @@ ubpf_mem_load(uint64_t address, size_t size)
     case 8:
         return *(uint64_t*)address;
     default:
+        assert(false);
         return 0;
     }
 }
@@ -478,6 +479,7 @@ ubpf_mem_load_sx(uint64_t address, size_t size)
         case 4:
             return (uint64_t)(int64_t)(int32_t)(uint32_t)value;
         default:
+            assert(false);
             return 0;
         }
     }
@@ -490,6 +492,7 @@ ubpf_mem_load_sx(uint64_t address, size_t size)
     case 4:
         return (uint64_t)(int64_t)(int32_t)*(uint32_t*)address;
     default:
+        assert(false);
         return 0;
     }
 }
@@ -516,6 +519,7 @@ ubpf_mem_store(uint64_t address, uint64_t value, size_t size)
         *(uint64_t*)address = value;
         break;
     default:
+        assert(false);
         break;
     }
 }
