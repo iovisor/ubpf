@@ -308,9 +308,9 @@ ubpf_load_elf_ex(struct ubpf_vm* vm, const void* elf, size_t elf_size, const cha
         }
 
         /* the sh_info field is the index of the section to which these relocations apply. */
-        int relo_applies_to_section = relo_section->shdr->sh_info;
-        int relo_symtab_idx = relo_section->shdr->sh_link;
-        if (relo_applies_to_section < 0 || relo_applies_to_section >= section_count) {
+        Elf64_Word relo_applies_to_section = relo_section->shdr->sh_info;
+        Elf64_Word relo_symtab_idx = relo_section->shdr->sh_link;
+        if (relo_applies_to_section >= (Elf64_Word)section_count) {
             *errmsg = ubpf_error("bad relocation target section index");
             goto error;
         }
@@ -322,7 +322,7 @@ ubpf_load_elf_ex(struct ubpf_vm* vm, const void* elf, size_t elf_size, const cha
         }
         const Elf64_Rel* rs = relo_section->data;
 
-        if (relo_symtab_idx >= section_count) {
+        if (relo_symtab_idx >= (Elf64_Word)section_count) {
             *errmsg = ubpf_error("bad symbol table section index");
             goto error;
         }
