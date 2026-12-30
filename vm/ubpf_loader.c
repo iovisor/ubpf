@@ -308,8 +308,12 @@ ubpf_load_elf_ex(struct ubpf_vm* vm, const void* elf, size_t elf_size, const cha
         }
 
         /* the sh_info field is the index of the section to which these relocations apply. */
-        int relo_applies_to_section = relo_section->shdr->sh_info;
-        int relo_symtab_idx = relo_section->shdr->sh_link;
+        Elf64_Word relo_applies_to_section = relo_section->shdr->sh_info;
+        Elf64_Word relo_symtab_idx = relo_section->shdr->sh_link;
+        if (relo_applies_to_section >= (Elf64_Word)section_count) {
+            *errmsg = ubpf_error("bad relocation target section index");
+            goto error;
+        }
 
         /* Right now the loader only handles relocations that are applied to an executable section. */
         if (sections[relo_applies_to_section].shdr->sh_type != SHT_PROGBITS ||
@@ -318,7 +322,7 @@ ubpf_load_elf_ex(struct ubpf_vm* vm, const void* elf, size_t elf_size, const cha
         }
         const Elf64_Rel* rs = relo_section->data;
 
-        if (relo_symtab_idx >= section_count) {
+        if (relo_symtab_idx >= (Elf64_Word)section_count) {
             *errmsg = ubpf_error("bad symbol table section index");
             goto error;
         }
@@ -458,6 +462,10 @@ ubpf_load_elf_ex(struct ubpf_vm* vm, const void* elf, size_t elf_size, const cha
                 if (applies_to_inst->src == 1) {
                     // Perform local function call relocation.
                     int target_function_in_section_idx = relo_sym.st_shndx;
+                    if (target_function_in_section_idx >= section_count) {
+                        *errmsg = ubpf_error("a relocation's symbol contained a bad section index");
+                        goto error;
+                    }
 
                     uint offset_in_target_section = (applies_to_inst->imm + 1) * 8;
 
