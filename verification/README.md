@@ -14,8 +14,10 @@ Toolchain: `leanprover/lean4:v4.35.0`, no Mathlib.
    `vm/ubpf_jit_arm64.c` are decoded by LNSym's `Arm.Decode.decode_raw_inst`
    and stepped by `Arm.Exec.exec_inst`; the register file of the result is
    shown equal to `Bpf.Semantics.alu` on the `register_map`-mapped registers
-   for ALU64 `add`/`sub`/`or` (immediate and register forms), and PC/RIP and
-   error state are shown preserved/advanced as expected.
+   for ALU64 `add`/`sub`/`or` (immediate and register forms), ALU32 `add`/`sub`
+   immediate (`sf = 0`: 64-bit zero-extension of the 32-bit sum), MOVZ / MOVN /
+   MOVK wide immediates, and PC/RIP and error state are shown preserved/advanced
+   as expected.
 2. **x86-64 JIT byte refinement against x86lean and bpflean**
    (`UbpfVerify/X86Refinement.lean`). `emit_alu64` emits `REX.W opcode ModRM`
    for `add`/`sub`/`and`/`or`/`xor`, and `emit_mov` emits `0x89`; the

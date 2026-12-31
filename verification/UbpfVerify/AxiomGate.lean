@@ -53,6 +53,8 @@ def main (args : List String) : IO UInt32 := do
       ("UbpfVerify.Arm64.arm_movz_step_eq", "UbpfVerify.Arm64.emitMovz"),
       ("UbpfVerify.Arm64.arm_movn_step_eq", "UbpfVerify.Arm64.emitMovn"),
       ("UbpfVerify.Arm64.arm_movk_step_eq", "UbpfVerify.Arm64.emitMovk"),
+      ("UbpfVerify.Arm64.arm_add32_imm_step_eq", "UbpfVerify.Arm64.emitAddsubImm32"),
+      ("UbpfVerify.Arm64.arm_sub32_imm_step_eq", "UbpfVerify.Arm64.emitAddsubImm32"),
       ("UbpfVerify.X86_64.x86_add_bytes_refines", "UbpfVerify.X86_64.decodeAlu64"),
       ("UbpfVerify.X86_64.x86_sub_bytes_refines", "UbpfVerify.X86_64.decodeAlu64"),
       ("UbpfVerify.X86_64.x86_and_bytes_refines", "UbpfVerify.X86_64.decodeAlu64"),

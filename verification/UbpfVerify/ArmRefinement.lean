@@ -961,4 +961,153 @@ theorem arm_movk_step_eq (s : ArmState) (d : Bpf.Reg) (hw : BitVec 2) (imm16 : B
   simp only [Option.getD_some]
   exact movk_effect s hw imm16 (mapReg d) (mapReg_ne_zr d) q
 
+theorem z32 (imm12 : BitVec 12) : (0#52 ++ imm12 : BitVec 64).setWidth 32 = imm12.setWidth 32 := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  simp only [BitVec.getLsbD_setWidth, hi, decide_true, Bool.true_and, BitVec.getLsbD_append]
+  by_cases h : i < 12
+  · simp [h]
+  · simp [h, show i - 12 < 20 by omega, BitVec.getLsbD_of_ge imm12 i (by omega)]
+
+theorem a32 (s : ArmState) (rd rn : BitVec 5) (imm12 : BitVec 12)
+    (h : rd ≠ 31#5) (hrn : rn ≠ 31#5) (q : BitVec 5) :
+    read_gpr 64 q (exec_inst (DPI (Add_sub_imm {sf := 0#1, op := 0#1, S := 0#1, sh := 0#1, imm12 := imm12, Rn := rn, Rd := rd})) s) =
+      if q = rd then (read_gpr_zr 32 rn s + imm12.setWidth 32).setWidth 64
+      else read_gpr 64 q s := by
+  by_cases hq : q = rd
+  · subst hq
+    simp only [exec_inst, DPI.exec_add_sub_imm]
+    have h0 : ¬ ((0#1 : BitVec 1) = 1#1) := by decide
+    have h1 : ((0#1 : BitVec 1) = 1#1) = (False) := by decide
+    have h30 : (if (0#1 : BitVec 1) = 1#1 then (64:Nat) else 32) = 32 := by decide
+    simp [h0, h1, h30, h, z32, fst_AddWithCarry_eq_add, BitVec.zeroExtend_eq_setWidth]
+    have hW : read_gpr 64 q (write_gpr_zr 32 q (read_gpr 32 rn s + setWidth 32 imm12) (write_pc (read_pc s + 4#64) s)) =
+        (read_gpr 32 rn s + setWidth 32 imm12).setWidth 64 := by
+      have hsw : ∀ (x : BitVec 32), x.setWidth 32 = x := fun x => BitVec.setWidth_eq x
+      simp [read_gpr, write_gpr_zr, write_gpr, h, state_simp_rules]
+    rw [hW]
+    congr 1
+    simp [read_gpr_zr, hrn]
+  · have hne : StateField.GPR q ≠ StateField.GPR rd := by
+      intro he; exact hq (StateField.GPR.inj he)
+    have hpc : StateField.GPR q ≠ StateField.PC := by intro he; cases he
+    simp only [exec_inst, DPI.exec_add_sub_imm]
+    have h0 : ¬ ((0#1 : BitVec 1) = 1#1) := by decide
+    have h1 : ((0#1 : BitVec 1) = 1#1) = (False) := by decide
+    have h30 : (if (0#1 : BitVec 1) = 1#1 then (64:Nat) else 32) = 32 := by decide
+    simp [h0, h1, h30, h, hq, z32, fst_AddWithCarry_eq_add, BitVec.zeroExtend_eq_setWidth,
+      read_gpr, read_gpr_zr, write_gpr_zr, write_gpr, state_simp_rules, hne, hpc]
+
+theorem a32_sub (s : ArmState) (rd rn : BitVec 5) (imm12 : BitVec 12)
+    (h : rd ≠ 31#5) (hrn : rn ≠ 31#5) (q : BitVec 5) :
+    read_gpr 64 q (exec_inst (DPI (Add_sub_imm {sf := 0#1, op := 1#1, S := 0#1, sh := 0#1, imm12 := imm12, Rn := rn, Rd := rd})) s) =
+      if q = rd then (read_gpr_zr 32 rn s - imm12.setWidth 32).setWidth 64
+      else read_gpr 64 q s := by
+  by_cases hq : q = rd
+  · subst hq
+    simp only [exec_inst, DPI.exec_add_sub_imm]
+    have h0 : ¬ ((0#1 : BitVec 1) = 1#1) := by decide
+    have h1 : ((0#1 : BitVec 1) = 1#1) = (False) := by decide
+    have h30 : (if (0#1 : BitVec 1) = 1#1 then (64:Nat) else 32) = 32 := by decide
+    simp [h0, h1, h30, h, z32, fst_AddWithCarry_eq_sub_neg, BitVec.zeroExtend_eq_setWidth,
+      show ~~~(~~~(imm12.setWidth 32)) = imm12.setWidth 32 from by simp]
+    have hW : read_gpr 64 q (write_gpr_zr 32 q (read_gpr 32 rn s - setWidth 32 imm12) (write_pc (read_pc s + 4#64) s)) =
+        (read_gpr 32 rn s - setWidth 32 imm12).setWidth 64 := by
+      simp [read_gpr, write_gpr_zr, write_gpr, h, state_simp_rules]
+    rw [hW]
+    congr 1
+    simp [read_gpr_zr, hrn]
+  · have hne : StateField.GPR q ≠ StateField.GPR rd := by
+      intro he; exact hq (StateField.GPR.inj he)
+    have hpc : StateField.GPR q ≠ StateField.PC := by intro he; cases he
+    simp only [exec_inst, DPI.exec_add_sub_imm]
+    have h0 : ¬ ((0#1 : BitVec 1) = 1#1) := by decide
+    have h1 : ((0#1 : BitVec 1) = 1#1) = (False) := by decide
+    have h30 : (if (0#1 : BitVec 1) = 1#1 then (64:Nat) else 32) = 32 := by decide
+    simp [h0, h1, h30, h, hq, z32, fst_AddWithCarry_eq_sub_neg, BitVec.zeroExtend_eq_setWidth,
+      read_gpr, read_gpr_zr, write_gpr_zr, write_gpr, state_simp_rules, hne, hpc]
+
+/-- `emit_addsub_immediate` with `sixty_four = false`: bit 31 is 0. -/
+def emitAddsubImm32 (op : BitVec 2) (rd rn : BitVec 5) (imm12 : BitVec 12) : BitVec 32 :=
+  (op.setWidth 32 <<< 29) ||| 0x11000000#32 ||| (imm12.setWidth 32 <<< 10)
+    ||| (rn.setWidth 32 <<< 5) ||| rd.setWidth 32
+
+theorem emit32_eq (op : BitVec 2) (rd rn : BitVec 5) (imm12 : BitVec 12) :
+    emitAddsubImm32 op rd rn imm12 =
+      addsubImmWord 0#1 ((op >>> 1).setWidth 1) (op.setWidth 1) 0#1 imm12 rn rd := by
+  unfold emitAddsubImm32 addsubImmWord
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  simp only [BitVec.getLsbD_or, BitVec.getLsbD_shiftLeft, BitVec.getLsbD_setWidth,
+    BitVec.getLsbD_append]
+  have hc : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 ∨
+    i = 8 ∨ i = 9 ∨ i = 10 ∨ i = 11 ∨ i = 12 ∨ i = 13 ∨ i = 14 ∨ i = 15 ∨
+    i = 16 ∨ i = 17 ∨ i = 18 ∨ i = 19 ∨ i = 20 ∨ i = 21 ∨ i = 22 ∨ i = 23 ∨
+    i = 24 ∨ i = 25 ∨ i = 26 ∨ i = 27 ∨ i = 28 ∨ i = 29 ∨ i = 30 ∨ i = 31 := by omega
+  rcases hc with h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h <;>
+    subst h <;> simp [BitVec.getLsbD_append, BitVec.getLsbD_shiftLeft, BitVec.getLsbD_setWidth]
+
+theorem zw32 (x : BitVec 12) :
+    (x.setWidth 64).setWidth 32 = x.setWidth 32 := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  simp [BitVec.getLsbD_setWidth, hi]
+
+theorem rgz32_eq (r : BitVec 5) (s : ArmState) :
+    read_gpr_zr 32 r s = (read_gpr_zr 64 r s).setWidth 32 := by
+  simp only [read_gpr_zr]
+  by_cases h : r = 31#5
+  · simp [h]
+  · have hsw : (read_gpr 64 r s).setWidth 32 = read_gpr 32 r s := by
+      simp [read_gpr]
+    simp [h, hsw]
+
+/-- ALU32 `add imm` refines to the `sixty_four = false` `emit_addsub_immediate`
+word: the destination becomes the 64-bit zero-extension of the 32-bit sum,
+matching `Bpf.Semantics.evalAlu .w32 .add`. -/
+theorem arm_add32_imm_step_eq (s : ArmState) (d : Bpf.Reg) (imm : BitVec 12) (q : BitVec 5) :
+    read_gpr 64 q (exec_inst ((decode_raw_inst (emitAddsubImm32 0b00#2 (mapReg d) (mapReg d) imm)).getD armDefault) s) =
+      if q = mapReg d then
+        Bpf.Semantics.evalAlu .w32 .add (read_gpr_zr 64 q s) (imm.zeroExtend 64)
+      else read_gpr 64 q s := by
+  have hd := mapReg_ne_zr d
+  have hsq : (0b00#2 >>> 1).setWidth 1 = 0#1 := by decide
+  have hsq2 : (0b00#2).setWidth 1 = 0#1 := by decide
+  rw [emit32_eq, hsq, hsq2]
+  have hdec := decodeAddsubImm 0#1 0#1 0#1 0#1 imm (mapReg d) (mapReg d)
+  rw [hdec]
+  simp only [Option.getD_some]
+  rw [a32 s (mapReg d) (mapReg d) imm hd hd q]
+  by_cases hq : q = mapReg d
+  · rw [hq]
+    simp only [ite_true, Bpf.Semantics.evalAlu, Bpf.Semantics.alu, Bpf.Width.bits,
+      BitVec.zeroExtend_eq_setWidth]
+    rw [rgz32_eq, show imm.setWidth 64 = imm.zeroExtend 64 from BitVec.zeroExtend_eq_setWidth]
+    simp only [zw32]
+    rfl
+  · simp [hq]
+
+/-- ALU32 `sub imm` refines to the `sixty_four = false` `emit_addsub_immediate` word. -/
+theorem arm_sub32_imm_step_eq (s : ArmState) (d : Bpf.Reg) (imm : BitVec 12) (q : BitVec 5) :
+    read_gpr 64 q (exec_inst ((decode_raw_inst (emitAddsubImm32 0b10#2 (mapReg d) (mapReg d) imm)).getD armDefault) s) =
+      if q = mapReg d then
+        Bpf.Semantics.evalAlu .w32 .sub (read_gpr_zr 64 q s) (imm.zeroExtend 64)
+      else read_gpr 64 q s := by
+  have hd := mapReg_ne_zr d
+  have hsq : (0b10#2 >>> 1).setWidth 1 = 1#1 := by decide
+  have hsq2 : (0b10#2).setWidth 1 = 0#1 := by decide
+  rw [emit32_eq, hsq, hsq2]
+  have hdec := decodeAddsubImm 0#1 1#1 0#1 0#1 imm (mapReg d) (mapReg d)
+  rw [hdec]
+  simp only [Option.getD_some]
+  rw [a32_sub s (mapReg d) (mapReg d) imm hd hd q]
+  by_cases hq : q = mapReg d
+  · rw [hq]
+    simp only [ite_true, Bpf.Semantics.evalAlu, Bpf.Semantics.alu, Bpf.Width.bits,
+      BitVec.zeroExtend_eq_setWidth]
+    rw [rgz32_eq, show imm.setWidth 64 = imm.zeroExtend 64 from BitVec.zeroExtend_eq_setWidth]
+    simp only [zw32]
+    rfl
+  · simp [hq]
+
 end UbpfVerify.Arm64
