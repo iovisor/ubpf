@@ -165,4 +165,68 @@ theorem sz_specOK (S : ExtSpec) (hS : LocalStore.ExtHides S) :
                        E := fun _ => True, E_mono := fun _ hn => hn })
     (fun _ => trivial) (sz_body S hS (LocalStore.genvOk_of_check local_check))
 
+/-- `align_to(amount, boundary) = (amount + (boundary-1)) & ~(boundary-1)` for
+all in-range `int`/`uint64_t` pairs (the JIT's stack-alignment helper). -/
+def alignVal (x1 x2 : Int) : Val :=
+  let t1 := Wrd.sub (Wrd.repr 64 x2) (Wrd.repr 64 1)
+  let a := Wrd.add (Wrd.repr 64 (Wrd.unsigned (Wrd.repr 32 x1))) t1
+  Val.Vint (Wrd.repr 32 (Wrd.unsigned (Wrd.and a (Wrd.not t1))))
+
+def alignSpec : Spec.{0} where
+  X := Int × Int
+  Pre := fun _ args x => InInt x.1 ∧ InInt x.2 ∧
+    args = [Val.Vint (Wrd.repr 32 x.1), Val.Vlong (Wrd.repr 64 x.2)]
+  Post := fun x _ _ t v _ => t = E0 ∧ v = alignVal x.1 x.2
+
+theorem align_body (S : ExtSpec) (hS : LocalStore.ExtHides S)
+    (hge : LocalStore.GenvOk (globalenvC pMain)) :
+    ∀ m args x, alignSpec.Pre m args x →
+      Flat (globalenvC pMain) (CFundef.Internal fn_align_to) m args → ∀ n,
+      Wp (c := { S := S, p := pMain, hS := hS, hge := hge, E := fun _ => True,
+                 E_mono := fun _ hn => hn })
+        (alignSpec.Post x args m) n E0
+        (.Callstate (CFundef.Internal fn_align_to) args .Kstop m) := by
+  intro m args x hargs hflat n
+  rcases hargs with ⟨hx1, hx2, rfl⟩
+  apply wp_entry_loc (f := fn_align_to)
+  · show entryCheck (globalenvC pMain).genvCenv fn_align_to = true; decide
+  · show frameCheck (globalenvC pMain).genvCenv fn_align_to = true; decide
+  · rfl
+  · exact hflat.1
+  · intro e m₂ hL
+    unfold fn_align_to
+    csp_steps
+    have hidx1 : idx fn_align_to 195 = 0 := by rfl
+    have hidx2 : idx fn_align_to 196 = 1 := by rfl
+    have hget1 : e.get 195 = some (m.nextblock + 0, T20) := by
+      have h := hL.get (x := 195) (ty := T20) (by decide) (by rfl) (by rfl)
+      simpa [hidx1] using h
+    have hget2 : e.get 196 = some (m.nextblock + 1, T22) := by
+      have h := hL.get (x := 196) (ty := T22) (by decide) (by rfl) (by rfl)
+      simpa [hidx2] using h
+    have hvs1 : (entryVals fn_align_to [Val.Vint (Wrd.repr 32 x.1), Val.Vlong (Wrd.repr 64 x.2)])[0]? =
+        some (some (Val.Vint (Wrd.repr 32 x.1))) := by rfl
+    have hvs2 : (entryVals fn_align_to [Val.Vint (Wrd.repr 32 x.1), Val.Vlong (Wrd.repr 64 x.2)])[1]? =
+        some (some (Val.Vlong (Wrd.repr 64 x.2))) := by rfl
+    have ha1 : Cstrategy.EvalSimpleRvalue (globalenvC pMain) e m₂
+        (.Evalof (.Evar 195 T20) T20) (Val.Vint (Wrd.repr 32 x.1)) :=
+      ev_frame hL.frame hget1 (by decide) (by rfl) (by rfl) (by rfl) hvs1
+    have ha2 : Cstrategy.EvalSimpleRvalue (globalenvC pMain) e m₂
+        (.Evalof (.Evar 196 T22) T22) (Val.Vlong (Wrd.repr 64 x.2)) :=
+      ev_frame hL.frame hget2 (by decide) (by rfl) (by rfl) (by rfl) hvs2
+    csp_simple
+    csp_ret
+    intro m' h1 h2
+    dsimp [alignSpec, alignVal]
+    exact ⟨rfl, rfl⟩
+
+
+theorem align_specOK (S : ExtSpec) (hS : LocalStore.ExtHides S) :
+    Transport.SpecOK S pMain (CFundef.Internal fn_align_to)
+      (alignSpec.full (globalenvC pMain) (CFundef.Internal fn_align_to)) :=
+  specOK_of_wp (c := { S := S, p := pMain, hS := hS,
+                       hge := LocalStore.genvOk_of_check local_check,
+                       E := fun _ => True, E_mono := fun _ hn => hn })
+    (fun _ => trivial) (align_body S hS (LocalStore.genvOk_of_check local_check))
+
 end UbpfVerify.ArmJitC

@@ -33,9 +33,10 @@ Toolchain: `leanprover/lean4:v4.35.0`, no Mathlib.
 4. **Unmodified ARM64 JIT C helpers via ProofCert `CsemDirect`**
    (`UbpfVerify/ArmJitCProof.lean`). The CompCert C AST of the ARM64 JIT
    translation unit (`vm/ubpf_jit_arm64.c`) is extracted by
-   `scripts/extract-c.sh`; the WP proof `sz_body` shows `sz(true) =
-   0x80000000` and `sz(false) = 0`, the bit-31 size word used by the LNSym
-   refinement above.
+   `scripts/extract-c.sh`; the WP proofs `sz_body` (`sz(true) = 0x80000000`,
+   `sz(false) = 0`, the bit-31 size word used by the LNSym refinement) and
+   `align_body` (`align_to(amount, boundary) = (amount + boundary - 1) &
+   ~(boundary - 1)` for all in-range pairs, the JIT stack-alignment helper).
 5. **Axiom discipline** (`UbpfVerify/AxiomGate.lean`,
    `AxiomSelftest.lean`). Every theorem may depend only on `propext`,
    `Classical.choice`, `Quot.sound`; the negative test shows that `axiom`,
