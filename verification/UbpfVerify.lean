@@ -3,3 +3,4 @@ import UbpfVerify.ArmRefinement
 import UbpfVerify.X86Refinement
 import UbpfVerify.InsnValidProof
 import UbpfVerify.ArmJitCProof
+import UbpfVerify.ArmLogicalRefinement
