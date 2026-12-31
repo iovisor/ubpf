@@ -30,7 +30,13 @@ Toolchain: `leanprover/lean4:v4.35.0`, no Mathlib.
    proof `range_body` shows that for every in-range `int` triple
    `(value, lower, upper)` the function returns `1` iff
    `lower ≤ value ≤ upper` and otherwise `0`, with no undefined behaviour.
-4. **Axiom discipline** (`UbpfVerify/AxiomGate.lean`,
+4. **Unmodified ARM64 JIT C helpers via ProofCert `CsemDirect`**
+   (`UbpfVerify/ArmJitCProof.lean`). The CompCert C AST of the ARM64 JIT
+   translation unit (`vm/ubpf_jit_arm64.c`) is extracted by
+   `scripts/extract-c.sh`; the WP proof `sz_body` shows `sz(true) =
+   0x80000000` and `sz(false) = 0`, the bit-31 size word used by the LNSym
+   refinement above.
+5. **Axiom discipline** (`UbpfVerify/AxiomGate.lean`,
    `AxiomSelftest.lean`). Every theorem may depend only on `propext`,
    `Classical.choice`, `Quot.sound`; the negative test shows that `axiom`,
    `sorry` and `native_decide` are rejected. A coverage check in the gate

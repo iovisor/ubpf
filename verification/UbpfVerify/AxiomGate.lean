@@ -56,7 +56,8 @@ def main (args : List String) : IO UInt32 := do
       ("UbpfVerify.X86_64.x86_or_bytes_refines", "UbpfVerify.X86_64.decodeAlu64"),
       ("UbpfVerify.X86_64.x86_xor_bytes_refines", "UbpfVerify.X86_64.decodeAlu64"),
       ("UbpfVerify.X86_64.x86_mov_bytes_refines", "UbpfVerify.X86_64.decodeAlu64"),
-      ("UbpfVerify.InsnValid.range_specOK", "UbpfVerify.CSrc.UbpfInsnValidSrc.fn__in_range")]
+      ("UbpfVerify.InsnValid.range_specOK", "UbpfVerify.CSrc.UbpfInsnValidSrc.fn__in_range"),
+      ("UbpfVerify.ArmJitC.sz_specOK", "UbpfVerify.CSrc.ArmJitSrc.fn_sz")]
     let mut missing : Array String := #[]
     for (thm, target) in targets do
       match env.find? thm.toName with
