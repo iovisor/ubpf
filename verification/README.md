@@ -22,7 +22,11 @@ Toolchain: `leanprover/lean4:v4.35.0`, no Mathlib.
    restricted byte decoder `decodeAlu64` is shown to return the exact
    `X86.Instr` for every register pair, `X86.step` writes
    `Bpf.Semantics.alu` into the System V `register_map` destination register,
-   advances RIP by 3, and frames all other registers.
+   advances RIP by 3, and frames all other registers. For the immediate
+   ALU64 forms emitted by `emit_alu64_imm32` (`REX.W 0x81 /ext imm32`, 7 bytes)
+   and `emit_mov`'s `REX.W 0xC7 /0 imm32`, `X86.step` is shown to write the
+   sign-extended `Bpf.Semantics.alu` result into the destination for
+   `add`/`sub`/`and`/`or`/`xor`/`mov` and to advance RIP by 7.
 3. **Unmodified C via ProofCert `CsemDirect` WP**
    (`UbpfVerify/InsnValidProof.lean`). The CompCert C AST of
    `_in_range` is extracted from unmodified `vm/ubpf_instruction_valid.c` by

@@ -386,4 +386,138 @@ theorem x86_mov_bytes_refines (s : Cpu) (h : LiveCpu s) (src dst : Bpf.Reg) :
   refine ⟨decode_mov (mapReg src) (mapReg dst), ?_⟩
   exact (x86_mov_step s h src dst).1
 
+
+/-! ## Immediate ALU64 forms (`emit_alu64_imm32`, `emit_mov_imm`) -/
+
+/-- `X86.step` for the immediate ALU64 `add` form (`REX.W 0x81 /0 imm32`). -/
+theorem step_bin_add_imm_q (s : Cpu) (r : GPR) (v : BitVec 64) (h : LiveCpu s) :
+    step ⟨.bin .add .q (.reg r) (.imm v), 7⟩ s =
+      { s with
+        regs := s.regs.set r (Value.writeView .q (s.regs.get r)
+          (Flags.addResult .q (s.getReg .q r) (Value.trunc .q v))),
+        flags := Flags.add .q (s.getReg .q r) (Value.trunc .q v) s.flags,
+        rip := s.rip + BitVec.ofNat 64 7 } := by
+  have hst : s.stopped = false := by
+    simp only [Cpu.stopped, LiveCpu] at *; simp [h]
+  simp [step, hst, Cpu.readOperand, Cpu.writeOperand, Cpu.setReg, Cpu.setFlags, Cpu.getReg,
+    Cpu.setRip, wellFormed2, Operand.isMem]
+
+theorem step_bin_sub_imm_q (s : Cpu) (r : GPR) (v : BitVec 64) (h : LiveCpu s) :
+    step ⟨.bin .sub .q (.reg r) (.imm v), 7⟩ s =
+      { s with
+        regs := s.regs.set r (Value.writeView .q (s.regs.get r)
+          (Flags.subResult .q (s.getReg .q r) (Value.trunc .q v))),
+        flags := Flags.sub .q (s.getReg .q r) (Value.trunc .q v) s.flags,
+        rip := s.rip + BitVec.ofNat 64 7 } := by
+  have hst : s.stopped = false := by
+    simp only [Cpu.stopped, LiveCpu] at *; simp [h]
+  simp [step, hst, Cpu.readOperand, Cpu.writeOperand, Cpu.setReg, Cpu.setFlags, Cpu.getReg,
+    Cpu.setRip, wellFormed2, Operand.isMem]
+
+theorem step_bin_and_imm_q (s : Cpu) (r : GPR) (v : BitVec 64) (h : LiveCpu s) :
+    step ⟨.bin .and .q (.reg r) (.imm v), 7⟩ s =
+      { s with
+        regs := s.regs.set r (Value.writeView .q (s.regs.get r)
+          (Value.trunc .q (s.getReg .q r &&& Value.trunc .q v))),
+        flags := Flags.logic .q (Value.trunc .q (s.getReg .q r &&& Value.trunc .q v))
+          (s.oracle.bits s.oracle.cursor) s.flags,
+        oracle := { s.oracle with cursor := s.oracle.cursor + 1 },
+        rip := s.rip + BitVec.ofNat 64 7 } := by
+  have hst : s.stopped = false := by
+    simp only [Cpu.stopped, LiveCpu] at *; simp [h]
+  simp [step, hst, Cpu.readOperand, Cpu.writeOperand, Cpu.setReg, Cpu.setFlags, Cpu.getReg,
+    Cpu.setRip, wellFormed2, Operand.isMem, Cpu.undefBit, Oracle.draw]
+
+theorem step_bin_or_imm_q (s : Cpu) (r : GPR) (v : BitVec 64) (h : LiveCpu s) :
+    step ⟨.bin .or .q (.reg r) (.imm v), 7⟩ s =
+      { s with
+        regs := s.regs.set r (Value.writeView .q (s.regs.get r)
+          (Value.trunc .q (s.getReg .q r ||| Value.trunc .q v))),
+        flags := Flags.logic .q (Value.trunc .q (s.getReg .q r ||| Value.trunc .q v))
+          (s.oracle.bits s.oracle.cursor) s.flags,
+        oracle := { s.oracle with cursor := s.oracle.cursor + 1 },
+        rip := s.rip + BitVec.ofNat 64 7 } := by
+  have hst : s.stopped = false := by
+    simp only [Cpu.stopped, LiveCpu] at *; simp [h]
+  simp [step, hst, Cpu.readOperand, Cpu.writeOperand, Cpu.setReg, Cpu.setFlags, Cpu.getReg,
+    Cpu.setRip, wellFormed2, Operand.isMem, Cpu.undefBit, Oracle.draw]
+
+theorem step_bin_xor_imm_q (s : Cpu) (r : GPR) (v : BitVec 64) (h : LiveCpu s) :
+    step ⟨.bin .xor .q (.reg r) (.imm v), 7⟩ s =
+      { s with
+        regs := s.regs.set r (Value.writeView .q (s.regs.get r)
+          (Value.trunc .q (s.getReg .q r ^^^ Value.trunc .q v))),
+        flags := Flags.logic .q (Value.trunc .q (s.getReg .q r ^^^ Value.trunc .q v))
+          (s.oracle.bits s.oracle.cursor) s.flags,
+        oracle := { s.oracle with cursor := s.oracle.cursor + 1 },
+        rip := s.rip + BitVec.ofNat 64 7 } := by
+  have hst : s.stopped = false := by
+    simp only [Cpu.stopped, LiveCpu] at *; simp [h]
+  simp [step, hst, Cpu.readOperand, Cpu.writeOperand, Cpu.setReg, Cpu.setFlags, Cpu.getReg,
+    Cpu.setRip, wellFormed2, Operand.isMem, Cpu.undefBit, Oracle.draw]
+
+theorem step_mov_imm_q (s : Cpu) (r : GPR) (v : BitVec 64) (h : LiveCpu s) :
+    step ⟨.mov .q (.reg r) (.imm v), 7⟩ s =
+      { s with
+        regs := s.regs.set r (Value.writeView .q (s.regs.get r) (Value.trunc .q v)),
+        rip := s.rip + BitVec.ofNat 64 7 } := by
+  have hst : s.stopped = false := by
+    simp only [Cpu.stopped, LiveCpu] at *; simp [h]
+  simp [step, hst, Cpu.readOperand, Cpu.writeOperand, Cpu.setReg, Cpu.setFlags, Cpu.getReg,
+    Cpu.setRip, wellFormed2, Operand.isMem]
+
+/-- The immediate ALU64 `add`/`sub`/`and`/`or`/`xor`/`mov` forms step exactly to the
+`Bpf.Semantics.alu` result on the destination register, with RIP advanced by 7. -/
+theorem x86_add_imm_step (s : Cpu) (h : LiveCpu s) (dst : Bpf.Reg) (imm : BitVec 32) :
+    (step ⟨.bin .add .q (.reg (mapReg dst)) (.imm (imm.signExtend 64)), 7⟩ s).regs.get (mapReg dst) =
+      Bpf.Semantics.evalAlu .w64 .add (cpuReg s dst) (imm.signExtend 64) ∧
+    (step ⟨.bin .add .q (.reg (mapReg dst)) (.imm (imm.signExtend 64)), 7⟩ s).rip = s.rip + 7#64 := by
+  rw [step_bin_add_imm_q s (mapReg dst) (imm.signExtend 64) h]
+  constructor
+  · simp [Bpf.Semantics.evalAlu, Bpf.Semantics.alu, Bpf.Width.bits, Flags.addResult,
+      Value.trunc, Value.writeView, Cpu.getReg, Size.mask, Regs.get_set_same, and_allOnes64,
+      cpuReg]
+    rfl
+  · rfl
+
+theorem x86_sub_imm_step (s : Cpu) (h : LiveCpu s) (dst : Bpf.Reg) (imm : BitVec 32) :
+    (step ⟨.bin .sub .q (.reg (mapReg dst)) (.imm (imm.signExtend 64)), 7⟩ s).regs.get (mapReg dst) =
+      Bpf.Semantics.evalAlu .w64 .sub (cpuReg s dst) (imm.signExtend 64) := by
+  rw [step_bin_sub_imm_q s (mapReg dst) (imm.signExtend 64) h]
+  simp [Bpf.Semantics.evalAlu, Bpf.Semantics.alu, Bpf.Width.bits, Flags.subResult,
+    Value.trunc, Value.writeView, Cpu.getReg, Size.mask, Regs.get_set_same, and_allOnes64,
+    cpuReg]
+  rfl
+
+theorem x86_and_imm_step (s : Cpu) (h : LiveCpu s) (dst : Bpf.Reg) (imm : BitVec 32) :
+    (step ⟨.bin .and .q (.reg (mapReg dst)) (.imm (imm.signExtend 64)), 7⟩ s).regs.get (mapReg dst) =
+      Bpf.Semantics.evalAlu .w64 .and (cpuReg s dst) (imm.signExtend 64) := by
+  rw [step_bin_and_imm_q s (mapReg dst) (imm.signExtend 64) h]
+  simp [Bpf.Semantics.evalAlu, Bpf.Semantics.alu, Bpf.Width.bits, Value.trunc, Value.writeView,
+    Cpu.getReg, Size.mask, Regs.get_set_same, and_allOnes64, cpuReg]
+  rfl
+
+theorem x86_or_imm_step (s : Cpu) (h : LiveCpu s) (dst : Bpf.Reg) (imm : BitVec 32) :
+    (step ⟨.bin .or .q (.reg (mapReg dst)) (.imm (imm.signExtend 64)), 7⟩ s).regs.get (mapReg dst) =
+      Bpf.Semantics.evalAlu .w64 .or (cpuReg s dst) (imm.signExtend 64) := by
+  rw [step_bin_or_imm_q s (mapReg dst) (imm.signExtend 64) h]
+  simp [Bpf.Semantics.evalAlu, Bpf.Semantics.alu, Bpf.Width.bits, Value.trunc, Value.writeView,
+    Cpu.getReg, Size.mask, Regs.get_set_same, and_allOnes64, cpuReg]
+  rfl
+
+theorem x86_xor_imm_step (s : Cpu) (h : LiveCpu s) (dst : Bpf.Reg) (imm : BitVec 32) :
+    (step ⟨.bin .xor .q (.reg (mapReg dst)) (.imm (imm.signExtend 64)), 7⟩ s).regs.get (mapReg dst) =
+      Bpf.Semantics.evalAlu .w64 .xor (cpuReg s dst) (imm.signExtend 64) := by
+  rw [step_bin_xor_imm_q s (mapReg dst) (imm.signExtend 64) h]
+  simp [Bpf.Semantics.evalAlu, Bpf.Semantics.alu, Bpf.Width.bits, Value.trunc, Value.writeView,
+    Cpu.getReg, Size.mask, Regs.get_set_same, and_allOnes64, cpuReg]
+  rfl
+
+theorem x86_mov_imm_step (s : Cpu) (h : LiveCpu s) (dst : Bpf.Reg) (imm : BitVec 32) :
+    (step ⟨.mov .q (.reg (mapReg dst)) (.imm (imm.signExtend 64)), 7⟩ s).regs.get (mapReg dst) =
+      Bpf.Semantics.evalAlu .w64 .mov (cpuReg s dst) (imm.signExtend 64) := by
+  rw [step_mov_imm_q s (mapReg dst) (imm.signExtend 64) h]
+  simp [Bpf.Semantics.evalAlu, Bpf.Semantics.alu, Bpf.Width.bits, Value.writeView,
+    Cpu.getReg, Size.mask, Regs.get_set_same, and_allOnes64, cpuReg]
+
 end UbpfVerify.X86_64
