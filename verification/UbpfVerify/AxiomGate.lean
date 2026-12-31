@@ -1,0 +1,84 @@
+import Lean
+import Klean.AxiomGate
+
+open Lean
+
+namespace UbpfVerify.AxiomGate
+
+/-- The only axioms a proof in this tree may depend on (from `Klean.AxiomGate`). -/
+def allowed : List Name := Klean.allowedAxioms
+
+/-- Collect every constant declared in one of the scanned modules whose
+transitive axiom set leaves `allowed`. -/
+def offenders (env : Environment) (scan : List Name) :
+    CoreM (Array (Name × Array Name) × Nat) := do
+  let modNames := env.header.moduleNames
+  let mut out : Array (Name × Array Name) := #[]
+  let mut seen := 0
+  for (n, _) in env.constants.toList do
+    let some idx := env.getModuleIdxFor? n | continue
+    let some m := modNames[idx.toNat]? | continue
+    unless scan.contains m do continue
+    seen := seen + 1
+    let (ok, _, bad) := Klean.checkConstant env n
+    unless ok do
+      out := out.push (n, bad)
+  return (out, seen)
+
+end UbpfVerify.AxiomGate
+
+def main (args : List String) : IO UInt32 := do
+  let expectViolation := args.contains "--expect-violation"
+  let mods := (args.filter (fun a => !a.startsWith "--")).map String.toName
+  if mods.isEmpty then
+    IO.eprintln "usage: ubpf-verify-axioms [--expect-violation] <Module> [<Module> …]"
+    return 2
+  initSearchPath (← findSysroot) [".lake/build/lib/lean"]
+  let env ← importModules (mods.map (fun m => { module := m })).toArray {}
+  let ctx : Core.Context := { fileName := "<axiom-gate>", fileMap := default }
+  let st : Core.State := { env }
+  let ((bad, seen), _) ← (UbpfVerify.AxiomGate.offenders env mods).toIO ctx st
+  let scanned := mods.map toString
+  if seen == 0 then
+    IO.eprintln s!"axiom-gate: REFUSED — no declaration read from {scanned}"
+    return 2
+  if bad.isEmpty then
+    -- Coverage check: each named theorem must reference its verified target.
+    let targets : List (String × String) := [
+      ("UbpfVerify.Arm64.arm_add_imm_step_eq", "UbpfVerify.Arm64.emitAddsubImm"),
+      ("UbpfVerify.Arm64.arm_sub_imm_step_eq", "UbpfVerify.Arm64.emitAddsubImm"),
+      ("UbpfVerify.Arm64.arm_add_reg_step_eq", "UbpfVerify.Arm64.emitAddsubReg"),
+      ("UbpfVerify.Arm64.arm_sub_reg_step_eq", "UbpfVerify.Arm64.emitAddsubReg"),
+      ("UbpfVerify.Arm64.arm_or_reg_step_eq", "UbpfVerify.Arm64.emitOrrReg"),
+      ("UbpfVerify.X86_64.x86_add_bytes_refines", "UbpfVerify.X86_64.decodeAlu64"),
+      ("UbpfVerify.X86_64.x86_sub_bytes_refines", "UbpfVerify.X86_64.decodeAlu64"),
+      ("UbpfVerify.X86_64.x86_and_bytes_refines", "UbpfVerify.X86_64.decodeAlu64"),
+      ("UbpfVerify.X86_64.x86_or_bytes_refines", "UbpfVerify.X86_64.decodeAlu64"),
+      ("UbpfVerify.X86_64.x86_xor_bytes_refines", "UbpfVerify.X86_64.decodeAlu64"),
+      ("UbpfVerify.X86_64.x86_mov_bytes_refines", "UbpfVerify.X86_64.decodeAlu64"),
+      ("UbpfVerify.InsnValid.range_specOK", "UbpfVerify.CSrc.UbpfInsnValidSrc.fn__in_range")]
+    let mut missing : Array String := #[]
+    for (thm, target) in targets do
+      match env.find? thm.toName with
+      | some ci =>
+        if !ci.type.getUsedConstants.any (fun c => c.toString == target || c.toString.endsWith ("." ++ target) || target.endsWith ("." ++ c.toString)) then
+          missing := missing.push s!"{thm} does not reference {target}"
+      | none => missing := missing.push s!"{thm} not found"
+    if !missing.isEmpty then
+      IO.eprintln "axiom-gate: COVERAGE FAILED"
+      for m in missing do IO.eprintln s!"  {m}"
+      return 1
+    IO.println s!"axiom-gate: CLEAN — {seen} declarations in {scanned} depend only on {UbpfVerify.AxiomGate.allowed.map toString}"
+    IO.println s!"axiom-gate: COVERAGE OK — {targets.length} target theorems reference their C/ISA definitions"
+    if expectViolation then
+      IO.eprintln "axiom-gate: SELFTEST FAILED — expected a violation"
+      return 1
+    return 0
+  else
+    IO.println s!"axiom-gate: {bad.size} of {seen} declaration(s) outside the allowlist:"
+    for (n, ax) in bad do
+      IO.println s!"  {n}  <-  {ax.toList.map toString}"
+    if expectViolation then
+      IO.println "axiom-gate: SELFTEST PASSED — gate fires on a real violation"
+      return 0
+    return 1

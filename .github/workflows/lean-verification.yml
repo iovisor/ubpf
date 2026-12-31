@@ -1,0 +1,28 @@
+name: lean-verification
+
+on:
+  push:
+    paths: ["verification/**", "vm/ubpf_instruction_valid.c", ".github/workflows/lean-verification.yml"]
+  pull_request:
+    paths: ["verification/**", "vm/ubpf_instruction_valid.c", ".github/workflows/lean-verification.yml"]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+      - name: Install cmake
+        run: sudo apt-get update && sudo apt-get install -y cmake
+      - name: Verify
+        run: |
+          cd verification
+          lake update --keep-toolchain
+          bash scripts/extract-c.sh
+          lake build
+          lake build ubpf-verify-axioms
+          lake env .lake/build/bin/ubpf-verify-axioms UbpfVerify UbpfVerify.ArmRefinement UbpfVerify.X86Refinement UbpfVerify.InsnValidProof
+          lake env .lake/build/bin/ubpf-verify-axioms --expect-violation UbpfVerify.AxiomSelftest

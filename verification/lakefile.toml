@@ -1,0 +1,35 @@
+name = "ubpf-verification"
+version = "0.1.0"
+defaultTargets = ["UbpfVerify"]
+
+[leanOptions]
+relaxedAutoImplicit = false
+autoImplicit = false
+
+[[lean_lib]]
+name = "UbpfVerify"
+globs = ["UbpfVerify", "UbpfVerify.+"]
+
+[[lean_exe]]
+name = "ubpf-verify-axioms"
+root = "UbpfVerify.AxiomGate"
+
+[[require]]
+name = "klean"
+git = "https://github.com/eunomia-bpf/klean.git"
+rev = "c95ef8e06e00f95f67d41ee8fdfad08cca71dff0"
+
+[[require]]
+name = "bpflean"
+git = "https://github.com/eunomia-bpf/bpflean.git"
+rev = "efb9d6155a139a34e0db851d009e3b2e5dae82b2"
+
+[[require]]
+name = "x86lean"
+git = "https://github.com/jyh/x86lean.git"
+rev = "336089f800282bd0bc9335fbb105d1150aa31355"
+
+[[require]]
+name = "lnsym"
+git = "https://github.com/leanprover/LNSym.git"
+rev = "9dbef107d4ffc5d1e9b0816c5b3f70d97c4de57e"
