@@ -889,4 +889,26 @@ theorem arm_or_reg_step_eq (s : ArmState) (d rm : Bpf.Reg) (q : BitVec 5) :
     try rfl
   · simp [hq]
 
+
+/-- `movz` emitted by `emit_movewide_immediate` (`opc = 10`) decodes and
+executes: the destination gets `partInstall` of the 16-bit immediate at
+`hw * 16` into zero, i.e. `imm16.zeroExtend 64 <<< (16 * hw)`. -/
+theorem arm_movz_step_eq (s : ArmState) (d : Bpf.Reg) (hw : BitVec 2)
+    (imm16 : BitVec 16) (q : BitVec 5) :
+    read_gpr 64 q
+      (exec_inst ((decode_raw_inst (emitMovz hw imm16 (mapReg d))).getD armDefault) s) =
+      if q = mapReg d then
+        partInstall (hw ++ 0#4).toNat 16 imm16 0#64
+      else read_gpr 64 q s := by
+  rw [emitMovz_eq, decodeMovWide]
+  simp only [Option.getD_some]
+  have hd := mapReg_ne_zr d
+  by_cases hq : q = mapReg d
+  · subst hq
+    simp [exec_inst, DPI.exec_move_wide_imm, write_gpr_zr, write_gpr, read_gpr, state_simp_rules, hd]
+  · have hne : StateField.GPR q ≠ StateField.GPR (mapReg d) := by
+      intro he; exact hq (StateField.GPR.inj he)
+    have hpc : StateField.GPR q ≠ StateField.PC := by intro he; cases he
+    simp [exec_inst, DPI.exec_move_wide_imm, write_gpr_zr, write_gpr, state_simp_rules, hd, hq, hne, hpc]
+
 end UbpfVerify.Arm64
