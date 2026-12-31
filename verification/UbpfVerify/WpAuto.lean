@@ -160,6 +160,65 @@ theorem to_dp1_opcode_215_16_spec (S : ExtSpec) (hS : LocalStore.ExtHides S)
     csp_ret
     wpa_finish
 
+/-- `to_condition(16) = 0` (EQ): a switch on the masked opcode, discharged
+by `WpAuto` (the assignment to the local, the `||`-free switch, and the
+generic return step). -/
+theorem to_condition_16_spec (S : ExtSpec) (hS : LocalStore.ExtHides S)
+    (hge : LocalStore.GenvOk (globalenvC pMain)) (m : Mem) (n : Nat)
+    (hflat : Flat (globalenvC pMain) (CFundef.Internal fn_to_condition) m [Val.Vint (Wrd.repr 32 16)]) :
+    Wp (c := { S := S, p := pMain, hS := hS, hge := hge, E := fun _ => True, E_mono := fun _ hn => hn })
+        (fun t v _ => t = E0 ∧ v = Val.Vint (Wrd.repr 32 0)) n E0
+        (.Callstate (CFundef.Internal fn_to_condition) [Val.Vint (Wrd.repr 32 16)] .Kstop m) := by
+  apply wp_entry_loc (f := fn_to_condition)
+  · show entryCheck (globalenvC pMain).genvCenv fn_to_condition = true; decide
+  · show frameCheck (globalenvC pMain).genvCenv fn_to_condition = true; decide
+  · rfl
+  · exact hflat.1
+  · intro e m₂ hL
+    unfold fn_to_condition
+    csp_steps
+    csp_set
+    intro m1 hL1
+    csp_steps
+    have hval : (Wrd.zeroExt 8 (Wrd.and (Wrd.repr 32 16) (Wrd.repr 32 240))) =
+        (Wrd.repr 32 16 : Wrd 32) := by decide
+    have hev : Cstrategy.EvalSimpleRvalue (globalenvC pMain) e m1
+        ((Expr.Evar 340 T18).Evalof T18) (Val.Vint (Wrd.repr 32 16)) := by
+      have := ev_local_loc (ge := (globalenvC pMain)) (f := fn_to_condition) hL1
+        (x := 340) (ty := T18) (chunk := .Mint8unsigned)
+        (v := Val.Vint (Wrd.zeroExt 8 (Wrd.and (Wrd.repr 32 16) (Wrd.repr 32 240))))
+        (by decide) (by rfl) (by rfl) (by decide) (by decide) (by rfl)
+      simpa [hval] using this
+    apply wp_simple (r := (Expr.Evar 340 T18).Evalof T18) (v := Val.Vint (Wrd.repr 32 16))
+    · rfl
+    · intro _ _ h; cases h
+    · exact hev
+    apply wp_val_switch (v := Val.Vint (Wrd.repr 32 16)) (ty := T18) (z := 16) (by decide)
+    csp_steps
+    csp_steps
+    csp_ret
+    wpa_finish
+
+
+/-- `to_loadstore_opcode(97) = 0x80400000` (LDRW). -/
+theorem to_loadstore_opcode_97_spec (S : ExtSpec) (hS : LocalStore.ExtHides S)
+    (hge : LocalStore.GenvOk (globalenvC pMain)) (m : Mem) (n : Nat)
+    (hflat : Flat (globalenvC pMain) (CFundef.Internal fn_to_loadstore_opcode) m [Val.Vint (Wrd.repr 32 97)]) :
+    Wp (c := { S := S, p := pMain, hS := hS, hge := hge, E := fun _ => True, E_mono := fun _ hn => hn })
+        (fun t v _ => t = E0 ∧ v = Val.Vint (Wrd.repr 32 2151677952)) n E0
+        (.Callstate (CFundef.Internal fn_to_loadstore_opcode) [Val.Vint (Wrd.repr 32 97)] .Kstop m) := by
+  apply wp_entry_loc (f := fn_to_loadstore_opcode)
+  · show entryCheck (globalenvC pMain).genvCenv fn_to_loadstore_opcode = true; decide
+  · show frameCheck (globalenvC pMain).genvCenv fn_to_loadstore_opcode = true; decide
+  · rfl
+  · exact hflat.1
+  · intro e m₂ hL
+    unfold fn_to_loadstore_opcode
+    wpa_switch 97
+    csp_ret
+    wpa_finish
+
+
 end UbpfVerify.ArmJitC
 
 end UbpfVerify.WpAuto
