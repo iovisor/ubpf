@@ -48,7 +48,11 @@ Toolchain: `leanprover/lean4:v4.35.0`, no Mathlib.
    twelve ALU/ALU64 `and`/`or`/`xor` eBPF opcodes to its ARM64 logical opcode
    word (`LOG_ORR = 0x20000000`, `LOG_AND = 0`, `LOG_EOR = 0x40000000`), and
    `to_addsub_opcode` maps the eight `add`/`sub` opcodes to `AS_ADD`/`AS_SUB`
-   (`0`/`2`); both are WP-proved over the extracted C AST.
+   (`0`/`2`), `to_dp1_opcode` maps `BE`/`LE`/`BSWAP` (opcode 215) by the
+   `imm` width (16/32/64) to the `REV16`/`REV32`/`REV64` words,
+   `to_dp2_opcode` maps the shift/divide opcodes to `LSLV`-family words, and
+   `to_loadstore_opcode` maps the load/store opcodes to `LS_*` words; all are
+   WP-proved over the extracted C AST.
 6. **Non-vacuity** (`UbpfVerify/NonVacuous.lean`). Each function with a WP
    proof above is shown to be reachable and to return at a witness call
    with a concrete argument, by a kernel-checked `checkPreReachedId` run of a
