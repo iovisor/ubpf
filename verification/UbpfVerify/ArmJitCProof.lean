@@ -760,7 +760,6 @@ def alu64Spec : Spec.{0} where
   X := Wrd 32
   Pre := fun m args x =>
     ∃ b ofs, args = [Val.Vptr b ofs] ∧
-      b < m.nextblock ∧
       Mem.load .Mint8unsigned m b (Ptrofs.unsigned ofs) = some (Val.Vint x)
   Post := fun x _ _ t v _ =>
     t = E0 ∧ v = Val.Vint (Wrd.repr 32 (if decide (x.toNat % 8 = 7 ∨ x.toNat % 8 = 5) then 1 else 0))
@@ -774,7 +773,7 @@ theorem is_alu64_op_body (S : ExtSpec) (hS : LocalStore.ExtHides S)
         (alu64Spec.Post x args m) n E0
         (.Callstate (CFundef.Internal fn_is_alu64_op) args .Kstop m) := by
   intro m args x hpre hflat n
-  rcases hpre with ⟨b, ofs, rfl, hb, hload⟩
+  rcases hpre with ⟨b, ofs, rfl, hload⟩
   apply wp_entry_loc (f := fn_is_alu64_op)
   · show entryCheck (globalenvC pMain).genvCenv fn_is_alu64_op = true; decide
   · show frameCheck (globalenvC pMain).genvCenv fn_is_alu64_op = true; decide
@@ -783,7 +782,11 @@ theorem is_alu64_op_body (S : ExtSpec) (hS : LocalStore.ExtHides S)
   · intro e m₂ hL
     unfold fn_is_alu64_op
     have hu := frame_mem_ e m m₂ _ hL
-    have hbval : Mem.validBlock m b = true := by simp [Mem.validBlock]; omega
+    have hbval : Mem.validBlock m b = true := by
+      have hwf : Mem.Wf m := hflat.1
+      exact valid_of_load hwf hload
+    have hbn : b < m.nextblock := by
+      simpa [Mem.validBlock] using hbval
     have hs₂ : Mem.load .Mint8unsigned m₂ b (Ptrofs.unsigned (Ptrofs.add ofs (Ptrofs.repr 0))) =
         some (Val.Vint x) := by
       rw [ptrofs_add_zero_ ofs]

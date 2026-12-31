@@ -85,7 +85,8 @@ def main (args : List String) : IO UInt32 := do
       ("UbpfVerify.NonVacuous.dp1_pre_reached", "UbpfVerify.ArmJitC.dp1Spec"),
       ("UbpfVerify.NonVacuous.dp2_pre_reached", "UbpfVerify.ArmJitC.dp2Spec"),
       ("UbpfVerify.NonVacuous.loadStore_pre_reached", "UbpfVerify.ArmJitC.loadStoreSpec"),
-      ("UbpfVerify.NonVacuous.condition_pre_reached", "UbpfVerify.ArmJitC.conditionSpec")]
+      ("UbpfVerify.NonVacuous.condition_pre_reached", "UbpfVerify.ArmJitC.conditionSpec"),
+      ("UbpfVerify.NonVacuous.alu64_op_pre_reached", "UbpfVerify.ArmJitC.alu64Spec")]
     let mut missing : Array String := #[]
     for (thm, target) in targets do
       match env.find? thm.toName with

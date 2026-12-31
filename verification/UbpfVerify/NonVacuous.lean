@@ -395,4 +395,60 @@ theorem condition_pre_reached (S : ExtSpec) :
     FunPreReachedId S pSel 341 UbpfVerify.ArmJitC.conditionSpec.Pre :=
   preReachedId_of_check (noExt_sound S) condChk_sound cond_sel_check
 
+def gvarI : Globvar CType :=
+  { gvarInfo := T23
+    gvarInit := [(InitData.Init_int8 (Wrd.repr 32 7)), (InitData.Init_int8 0), (InitData.Init_int8 0), (InitData.Init_int8 0),
+      (InitData.Init_int8 0), (InitData.Init_int8 0), (InitData.Init_int8 0), (InitData.Init_int8 0)]
+    gvarReadonly := false
+    gvarVolatile := false }
+
+def fn_aluMain : CompCert.Function :=
+  { fnReturn := T0, fnCallconv := ccDefault, fnParams := [],
+    fnVars := [(453, T24), (451, T21)],
+    fnBody :=
+      Statement.Ssequence
+        (Statement.Ssequence
+          (Statement.Sdo (Expr.Eassign (Expr.Evar 453 T24)
+            (Expr.Eaddrof (Expr.Evar 452 T23) T24) T24))
+          (Statement.Sdo (Expr.Eassign (Expr.Evar 451 T21)
+            (Expr.Ecall (Expr.Evalof (Expr.Evar 323 T127) T127)
+              (Exprlist.Econs (Expr.Evalof (Expr.Evar 453 T24) T24) Exprlist.Enil) T21) T21)))
+        (Statement.Sreturn (some (Expr.Eval (Val.Vint (Wrd.repr 32 0)) T0))) }
+
+def pAlu : CsyntaxProgram :=
+  { progDefs := [(450, Globdef.Gfun (CFundef.Internal fn_aluMain)),
+                 (452, Globdef.Gvar gvarI)] ++ defs,
+    progPublic := 450 :: 452 :: pub, progMain := 450,
+    progTypes := types, progCompEnv := p.progCompEnv }
+
+
+
+def aluChk (m : Mem) (args : List Val) : Bool :=
+  match args with
+  | [Val.Vptr b ofs] =>
+    (match Mem.load .Mint8unsigned m b (Ptrofs.unsigned ofs) with
+     | some (Val.Vint v) => decide (v = (Wrd.repr 32 7 : Wrd 32))
+     | _ => false)
+  | _ => false
+theorem aluChk_sound (m : Mem) (args : List Val) (h : aluChk m args = true) :
+    ∃ x, UbpfVerify.ArmJitC.alu64Spec.Pre m args x := by
+  unfold aluChk at h
+  split at h
+  · rename_i b ofs
+    split at h
+    · rename_i v hv
+      rw [decide_eq_true_eq] at h
+      subst h
+      exact ⟨Wrd.repr 32 7, b, ofs, rfl, hv⟩
+    · cases h
+  · cases h
+
+theorem alu_check : checkPreReachedId noExt pAlu 323 aluChk 500 100 = true := by decide +kernel
+
+/-- A witness `main` for `is_alu64_op`: calls it on a global `ebpf_inst`
+whose opcode byte is 7 (ALU64). -/
+theorem alu64_op_pre_reached (S : ExtSpec) :
+    FunPreReachedId S pAlu 323 UbpfVerify.ArmJitC.alu64Spec.Pre :=
+  preReachedId_of_check (noExt_sound S) aluChk_sound alu_check
+
 end UbpfVerify.NonVacuous
