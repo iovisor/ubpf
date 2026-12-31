@@ -9,4 +9,8 @@
 - **Extraction** uses CompCert's `csyntax2sexp-rs` and `csyntax2lean` on the
   unmodified `vm/ubpf_instruction_valid.c`; the generated AST is rebuilt by
   `scripts/extract-c.sh` before every build.
+- **Non-vacuity**: `checkPreReachedId` / `checkMainReturns` runs are evaluated
+  in the kernel (`decide +kernel`) on the extracted program plus a witness
+  `main`; their soundness theorems (`preReachedId_of_check`,
+  `mainReturns_of_check`) are the library's.
 - Axioms: only `propext`, `Classical.choice`, `Quot.sound`.

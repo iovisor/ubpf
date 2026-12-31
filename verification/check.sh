@@ -8,5 +8,5 @@ bash scripts/extract-c.sh
 lake build
 lake build ubpf-verify-axioms
 lake env .lake/build/bin/ubpf-verify-axioms \
-  UbpfVerify UbpfVerify.ArmRefinement UbpfVerify.ArmLogicalRefinement UbpfVerify.X86Refinement UbpfVerify.InsnValidProof UbpfVerify.ArmJitCProof
+  UbpfVerify UbpfVerify.ArmRefinement UbpfVerify.ArmLogicalRefinement UbpfVerify.X86Refinement UbpfVerify.InsnValidProof UbpfVerify.ArmJitCProof UbpfVerify.NonVacuous
 lake env .lake/build/bin/ubpf-verify-axioms --expect-violation UbpfVerify.AxiomSelftest
