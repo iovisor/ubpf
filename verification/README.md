@@ -60,8 +60,9 @@ Toolchain: `leanprover/lean4:v4.35.0`, no Mathlib.
    class 7 it returns `opcode | 8`; the witness `main` in `pReg` calls it
    with 79 and is shown reached and returning.  Further `vm/ubpf_jit_arm64.c`
    functions (`to_addsub_opcode`, `to_logical_opcode`, nested
-   `to_dp1_opcode`, `to_condition`, `to_loadstore_opcode`) are proved via the
-   generic `WpAuto` tactic with a one-line `Wp` spec and no per-function stepping.  `regOpSpecG` generalises
+   `to_dp1_opcode`, `to_dp2_opcode`, `to_condition`, `to_loadstore_opcode`)
+   are proved via the generic `WpAuto` tactic with a one-line `Wp` spec and
+   no per-function stepping.  `regOpSpecG` generalises
    this to classes 4/5/6/7 (the whole `to_reg_op` fast path), also proved over
    the unmodified C with its own non-vacuity witness.
 6. **Non-vacuity** (`UbpfVerify/NonVacuous.lean`). Each function with a WP

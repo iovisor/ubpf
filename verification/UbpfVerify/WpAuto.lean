@@ -219,6 +219,26 @@ theorem to_loadstore_opcode_97_spec (S : ExtSpec) (hS : LocalStore.ExtHides S)
     wpa_finish
 
 
+/-- `to_dp2_opcode(100) = 0x1AC00000` (LSLV). -/
+theorem to_dp2_opcode_100_spec (S : ExtSpec) (hS : LocalStore.ExtHides S)
+    (hge : LocalStore.GenvOk (globalenvC pMain)) (m : Mem) (n : Nat)
+    (hflat : Flat (globalenvC pMain) (CFundef.Internal fn_to_dp2_opcode) m [Val.Vint (Wrd.repr 32 100)]) :
+    Wp (c := { S := S, p := pMain, hS := hS, hge := hge, E := fun _ => True, E_mono := fun _ hn => hn })
+        (fun t v _ => t = E0 ∧ v = Val.Vint (Wrd.repr 32 448798720)) n E0
+        (.Callstate (CFundef.Internal fn_to_dp2_opcode) [Val.Vint (Wrd.repr 32 100)] .Kstop m) := by
+  apply wp_entry_loc (f := fn_to_dp2_opcode)
+  · show entryCheck (globalenvC pMain).genvCenv fn_to_dp2_opcode = true; decide
+  · show frameCheck (globalenvC pMain).genvCenv fn_to_dp2_opcode = true; decide
+  · rfl
+  · exact hflat.1
+  · intro e m₂ hL
+    unfold fn_to_dp2_opcode
+    wpa_switch 100
+    csp_steps
+    csp_ret
+    wpa_finish
+
+
 end UbpfVerify.ArmJitC
 
 end UbpfVerify.WpAuto
