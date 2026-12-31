@@ -2,9 +2,9 @@ name: lean-verification
 
 on:
   push:
-    paths: ["verification/**", "vm/ubpf_instruction_valid.c", ".github/workflows/lean-verification.yml"]
+    paths: ["verification/**", "vm/ubpf_instruction_valid.c", "vm/ubpf_vm.c", "vm/ubpf_jit_arm64.c", "vm/ubpf_jit_x86_64.c", ".klean.toml", ".github/workflows/lean-verification.yml"]
   pull_request:
-    paths: ["verification/**", "vm/ubpf_instruction_valid.c", ".github/workflows/lean-verification.yml"]
+    paths: ["verification/**", "vm/ubpf_instruction_valid.c", "vm/ubpf_vm.c", "vm/ubpf_jit_arm64.c", "vm/ubpf_jit_x86_64.c", ".klean.toml", ".github/workflows/lean-verification.yml"]
 
 jobs:
   build:

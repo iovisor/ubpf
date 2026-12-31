@@ -1,22 +1,22 @@
 [
  {
-  "directory": "/workspaces/repository",
-  "file": "/workspaces/repository/vm/ubpf_jit_arm64.c",
-  "command": "cc -I/workspaces/repository/vm/inc -I/workspaces/repository/verification/klean -c /workspaces/repository/vm/ubpf_jit_arm64.c"
+  "directory": ".",
+  "file": "vm/ubpf_jit_arm64.c",
+  "command": "cc -Ivm/inc -Iverification/klean -c vm/ubpf_jit_arm64.c"
  },
  {
-  "directory": "/workspaces/repository",
-  "file": "/workspaces/repository/vm/ubpf_jit_x86_64.c",
-  "command": "cc -I/workspaces/repository/vm/inc -I/workspaces/repository/verification/klean -c /workspaces/repository/vm/ubpf_jit_x86_64.c"
+  "directory": ".",
+  "file": "vm/ubpf_jit_x86_64.c",
+  "command": "cc -Ivm/inc -Iverification/klean -c vm/ubpf_jit_x86_64.c"
  },
  {
-  "directory": "/workspaces/repository",
-  "file": "/workspaces/repository/vm/ubpf_vm.c",
-  "command": "cc -I/workspaces/repository/vm/inc -I/workspaces/repository/verification/klean -c /workspaces/repository/vm/ubpf_vm.c"
+  "directory": ".",
+  "file": "vm/ubpf_vm.c",
+  "command": "cc -Ivm/inc -Iverification/klean -c vm/ubpf_vm.c"
  },
  {
-  "directory": "/workspaces/repository",
-  "file": "/workspaces/repository/vm/ubpf_instruction_valid.c",
-  "command": "cc -I/workspaces/repository/vm/inc -I/workspaces/repository/verification/klean -c /workspaces/repository/vm/ubpf_instruction_valid.c"
+  "directory": ".",
+  "file": "vm/ubpf_instruction_valid.c",
+  "command": "cc -Ivm/inc -Iverification/klean -c vm/ubpf_instruction_valid.c"
  }
 ]
