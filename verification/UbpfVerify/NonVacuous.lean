@@ -292,4 +292,107 @@ theorem selMain_returns_sound (S : ExtSpec) :
       v = Val.Vint (Wrd.repr 32 0) :=
   main_returns_sound S sel_main
 
+def addsubChk (_m : Mem) (args : List Val) : Bool :=
+  match args with
+  | [Val.Vint a] => decide (a = (Wrd.repr 32 12 : Wrd 32))
+  | _ => false
+
+def dp1Chk (_m : Mem) (args : List Val) : Bool :=
+  match args with
+  | [Val.Vint a, Val.Vint b] =>
+      decide (a = (Wrd.repr 32 215 : Wrd 32)) && decide (b = (Wrd.repr 32 16 : Wrd 32))
+  | _ => false
+
+def dp2Chk (_m : Mem) (args : List Val) : Bool :=
+  match args with
+  | [Val.Vint a] => decide (a = (Wrd.repr 32 100 : Wrd 32))
+  | _ => false
+
+def lsChk (_m : Mem) (args : List Val) : Bool :=
+  match args with
+  | [Val.Vint a] => decide (a = (Wrd.repr 32 97 : Wrd 32))
+  | _ => false
+
+def condChk (_m : Mem) (args : List Val) : Bool :=
+  match args with
+  | [Val.Vint a] => decide (a = (Wrd.repr 32 16 : Wrd 32))
+  | _ => false
+
+theorem addsubChk_sound (m : Mem) (args : List Val) (h : addsubChk m args = true) :
+    ∃ x, UbpfVerify.ArmJitC.addsubOpcodeSpec.Pre m args x := by
+  unfold addsubChk at h
+  split at h
+  · rename_i a
+    have hv : a = (Wrd.repr 32 12 : Wrd 32) := of_decide_eq_true h
+    refine ⟨(12 : Int), ⟨?_, ?_⟩⟩
+    · simp
+    · simp [hv]
+  · cases h
+
+theorem dp1Chk_sound (m : Mem) (args : List Val) (h : dp1Chk m args = true) :
+    ∃ x, UbpfVerify.ArmJitC.dp1Spec.Pre m args x := by
+  unfold dp1Chk at h
+  split at h
+  · rename_i a b
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+    obtain ⟨ha, hb⟩ := h
+    refine ⟨(215, 16), ?_⟩
+    simp [UbpfVerify.ArmJitC.dp1Spec, ha, hb]
+  · cases h
+
+theorem dp2Chk_sound (m : Mem) (args : List Val) (h : dp2Chk m args = true) :
+    ∃ x, UbpfVerify.ArmJitC.dp2Spec.Pre m args x := by
+  unfold dp2Chk at h
+  split at h
+  · rename_i a
+    have hv : a = (Wrd.repr 32 100 : Wrd 32) := of_decide_eq_true h
+    refine ⟨(100 : Int), ⟨?_, ?_⟩⟩
+    · simp
+    · simp [hv]
+  · cases h
+
+theorem lsChk_sound (m : Mem) (args : List Val) (h : lsChk m args = true) :
+    ∃ x, UbpfVerify.ArmJitC.loadStoreSpec.Pre m args x := by
+  unfold lsChk at h
+  split at h
+  · rename_i a
+    have hv : a = (Wrd.repr 32 97 : Wrd 32) := of_decide_eq_true h
+    refine ⟨(97 : Int), ⟨?_, ?_⟩⟩
+    · simp
+    · simp [hv]
+  · cases h
+
+theorem condChk_sound (m : Mem) (args : List Val) (h : condChk m args = true) :
+    ∃ x, UbpfVerify.ArmJitC.conditionSpec.Pre m args x := by
+  unfold condChk at h
+  split at h
+  · rename_i a
+    have hv : a = (Wrd.repr 32 16 : Wrd 32) := of_decide_eq_true h
+    refine ⟨(16 : Int), ⟨?_, ?_⟩⟩
+    · simp
+    · simp [hv]
+  · cases h
+
+theorem addsub_sel_check : checkPreReachedId noExt pSel 330 addsubChk 400 100 = true := by decide +kernel
+theorem dp1_sel_check : checkPreReachedId noExt pSel 334 dp1Chk 400 100 = true := by decide +kernel
+theorem dp2_sel_check : checkPreReachedId noExt pSel 336 dp2Chk 400 100 = true := by decide +kernel
+theorem ls_sel_check : checkPreReachedId noExt pSel 338 lsChk 400 100 = true := by decide +kernel
+theorem cond_sel_check : checkPreReachedId noExt pSel 341 condChk 400 100 = true := by decide +kernel
+
+theorem addsub_pre_reached (S : ExtSpec) :
+    FunPreReachedId S pSel 330 UbpfVerify.ArmJitC.addsubOpcodeSpec.Pre :=
+  preReachedId_of_check (noExt_sound S) addsubChk_sound addsub_sel_check
+theorem dp1_pre_reached (S : ExtSpec) :
+    FunPreReachedId S pSel 334 UbpfVerify.ArmJitC.dp1Spec.Pre :=
+  preReachedId_of_check (noExt_sound S) dp1Chk_sound dp1_sel_check
+theorem dp2_pre_reached (S : ExtSpec) :
+    FunPreReachedId S pSel 336 UbpfVerify.ArmJitC.dp2Spec.Pre :=
+  preReachedId_of_check (noExt_sound S) dp2Chk_sound dp2_sel_check
+theorem loadStore_pre_reached (S : ExtSpec) :
+    FunPreReachedId S pSel 338 UbpfVerify.ArmJitC.loadStoreSpec.Pre :=
+  preReachedId_of_check (noExt_sound S) lsChk_sound ls_sel_check
+theorem condition_pre_reached (S : ExtSpec) :
+    FunPreReachedId S pSel 341 UbpfVerify.ArmJitC.conditionSpec.Pre :=
+  preReachedId_of_check (noExt_sound S) condChk_sound cond_sel_check
+
 end UbpfVerify.NonVacuous
