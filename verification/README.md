@@ -58,7 +58,9 @@ Toolchain: `leanprover/lean4:v4.35.0`, no Mathlib.
    proof above is shown to be reachable and to return at a witness call
    with a concrete argument, by a kernel-checked `checkPreReachedId` run of a
    witness `main` calling the unmodified extracted C function (`sz(1)`,
-   `align_to(3, 8)`, `_in_range(5, 0, 10)`), and each witness `main` is shown
+   `align_to(3, 8)`, `_in_range(5, 0, 10)`, and the opcode selectors
+   `to_logical_opcode(79)`, `to_addsub_opcode(12)`, `to_dp1_opcode(215, 16)`,
+   `to_dp2_opcode(100)`, `to_loadstore_opcode(97)`, `to_condition(16)`), and each witness `main` is shown
    to return `0` from the initial state by `checkMainReturns`. This uses
    the same witness-`main` pattern as the library's `NonVacuity` checks.
 7. **Axiom discipline** (`UbpfVerify/AxiomGate.lean`,

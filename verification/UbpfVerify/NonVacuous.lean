@@ -215,4 +215,81 @@ theorem validMain_returns_sound (S : ExtSpec) :
       v = Val.Vint (Wrd.repr 32 0) :=
   main_returns_sound S validMain_returns
 
+/-! ## Selector witnesses (`to_logical_opcode`, `to_addsub_opcode`, `to_dp1_opcode`,
+`to_dp2_opcode`, `to_loadstore_opcode`, `to_condition`) -/
+
+def fn_selMain : CompCert.Function :=
+  { fnReturn := T0, fnCallconv := ccDefault, fnParams := [],
+    fnVars := [(440, T0), (441, T0), (442, T0), (443, T0), (444, T0), (445, T0)],
+    fnBody :=
+      Statement.Ssequence
+        (Statement.Ssequence
+          (Statement.Ssequence
+            (Statement.Ssequence
+              (Statement.Ssequence
+                (Statement.Sdo (Expr.Eassign (Expr.Evar 440 T0)
+                  (Expr.Ecall (Expr.Evalof (Expr.Evar 332 T109) T109)
+                    (Exprlist.Econs (Expr.Eval (Val.Vint (Wrd.repr 32 79)) T0) Exprlist.Enil) T0) T0))
+                (Statement.Sdo (Expr.Eassign (Expr.Evar 441 T0)
+                  (Expr.Ecall (Expr.Evalof (Expr.Evar 330 T109) T109)
+                    (Exprlist.Econs (Expr.Eval (Val.Vint (Wrd.repr 32 12)) T0) Exprlist.Enil) T0) T0)))
+              (Statement.Sdo (Expr.Eassign (Expr.Evar 442 T0)
+                (Expr.Ecall (Expr.Evalof (Expr.Evar 334 T133) T133)
+                  (Exprlist.Econs (Expr.Eval (Val.Vint (Wrd.repr 32 215)) T0)
+                    (Exprlist.Econs (Expr.Eval (Val.Vint (Wrd.repr 32 16)) T20) Exprlist.Enil)) T0) T0)))
+            (Statement.Sdo (Expr.Eassign (Expr.Evar 443 T0)
+              (Expr.Ecall (Expr.Evalof (Expr.Evar 336 T109) T109)
+                (Exprlist.Econs (Expr.Eval (Val.Vint (Wrd.repr 32 100)) T0) Exprlist.Enil) T0) T0)))
+          (Statement.Sdo (Expr.Eassign (Expr.Evar 444 T0)
+            (Expr.Ecall (Expr.Evalof (Expr.Evar 338 T109) T109)
+              (Exprlist.Econs (Expr.Eval (Val.Vint (Wrd.repr 32 97)) T0) Exprlist.Enil) T0) T0)))
+        (Statement.Ssequence
+          (Statement.Sdo (Expr.Eassign (Expr.Evar 445 T0)
+            (Expr.Ecall (Expr.Evalof (Expr.Evar 341 T109) T109)
+              (Exprlist.Econs (Expr.Eval (Val.Vint (Wrd.repr 32 16)) T0) Exprlist.Enil) T0) T0))
+          (Statement.Sreturn (some (Expr.Eval (Val.Vint (Wrd.repr 32 0)) T0)))) }
+
+def pSel : CsyntaxProgram :=
+  { progDefs := (440, Globdef.Gfun (CFundef.Internal fn_selMain)) ::
+      (defs.filter (fun d => d.1 != 440)),
+    progPublic := 440 :: pub, progMain := 440,
+    progTypes := types, progCompEnv := p.progCompEnv }
+
+
+
+def lcChk (_m : Mem) (args : List Val) : Bool :=
+  match args with
+  | [Val.Vint a] => decide (a = (Wrd.repr 32 79 : Wrd 32))
+  | _ => false
+
+theorem lcChk_sound (m : Mem) (args : List Val) (h : lcChk m args = true) :
+    ∃ x, UbpfVerify.ArmJitC.logicalOpcodeSpec.Pre m args x := by
+  unfold lcChk at h
+  split at h
+  · rename_i a
+    have hv : a = (Wrd.repr 32 79 : Wrd 32) := of_decide_eq_true h
+    refine ⟨(79 : Int), ?_⟩
+    refine ⟨?_, ?_⟩
+    · simp
+    · simp [hv]
+  · cases h
+
+theorem lc_check : checkPreReachedId noExt pSel 332 lcChk 300 100 = true := by decide +kernel
+theorem sel_main : checkMainReturns noExt pSel 400 (fun v => match v with | Val.Vint a => decide (a = (Wrd.repr 32 0 : Wrd 32)) | _ => false) = true := by decide +kernel
+
+/-- `to_logical_opcode` is reached (witness `main` calls it with `79` = AND64_REG)
+and returns; the precondition of `logicalOpcodeSpec` holds. -/
+theorem logicalOpcode_pre_reached (S : ExtSpec) :
+    FunPreReachedId S pSel 332 UbpfVerify.ArmJitC.logicalOpcodeSpec.Pre :=
+  preReachedId_of_check (noExt_sound S) lcChk_sound lc_check
+
+/-- The selector witness `main` returns `0` from the initial state. -/
+theorem selMain_returns_sound (S : ExtSpec) :
+    ∃ s₀ t v m',
+      CompCert.InitialState pSel s₀ ∧
+      CallRun.RunUntil (CompCert.Step S (globalenvC pSel)) (fun s => ∃ v m', s = .Returnstate v .Kstop m')
+        s₀ t (.Returnstate v .Kstop m') ∧
+      v = Val.Vint (Wrd.repr 32 0) :=
+  main_returns_sound S sel_main
+
 end UbpfVerify.NonVacuous
