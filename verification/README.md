@@ -55,6 +55,15 @@ This builds `compile_commands.json` in `/tmp/ubpf-cc`, re-extracts
 changes), runs `lake build`, the axiom gate, and its negative selftest.
 Generated `CSrc/*.lean` files are not committed (see `.gitignore`).
 
+## Compiled libubpf byte differential
+
+`verification/scripts/diff-jit.sh` builds the unmodified `libubpf` via the
+existing CMake build, compiles small eBPF programs (`mov/add/sub/or/and/xor`
+ALU64 register forms, `mov`/`add` immediates), and checks that the emitted
+x86-64 bytes contain exactly the `REX.W opcode ModRM` triple proved in
+`X86Refinement.lean` under the System V `register_map`, cross-checked with
+`objdump`.  `verification/harness/jit_diff.c` is the driver.
+
 ## Encoding vectors
 
 `verification/docs/encoding-vectors.txt` records `objdump` disassembly of the
