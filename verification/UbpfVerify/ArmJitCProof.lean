@@ -558,4 +558,357 @@ theorem to_condition_specOK (S : ExtSpec) (hS : LocalStore.ExtHides S) :
                        E := fun _ => True, E_mono := fun _ hn => hn })
     (fun _ => trivial) (to_condition_body S hS (LocalStore.genvOk_of_check local_check))
 
+
+def compBEq (a b : Composite) : Bool :=
+  a.coSu == b.coSu && membersBEq a.coMembers b.coMembers && a.coAttr == b.coAttr &&
+  decide (a.coSizeof = b.coSizeof) && decide (a.coAlignof = b.coAlignof) &&
+  decide (a.coRank = b.coRank)
+where
+  memberBEq : Member → Member → Bool
+  | .Member_plain i t, .Member_plain i' t' => i == i' && (t == t')
+  | .Member_bitfield i sz sg a w pd, .Member_bitfield i' sz' sg' a' w' pd' =>
+      i == i' && sz == sz' && sg == sg' && a == a' && w == w' && pd == pd'
+  | _, _ => false
+  membersBEq : List Member → List Member → Bool
+  | [], [] => true
+  | a :: as, b :: bs => memberBEq a b && membersBEq as bs
+  | _, _ => false
+
+theorem memberBEq_eq {a b : Member} (h : compBEq.memberBEq a b = true) : a = b := by
+  cases a <;> cases b <;> simp_all [compBEq.memberBEq, beq_iff_eq]
+
+theorem membersBEq_eq {a b : List Member} (h : compBEq.membersBEq a b = true) : a = b := by
+  induction a generalizing b with
+  | nil => cases b <;> simp_all [compBEq.membersBEq]
+  | cons x xs ih =>
+    cases b with
+    | nil => simp_all [compBEq.membersBEq]
+    | cons y ys =>
+      simp only [compBEq.membersBEq, Bool.and_eq_true] at h
+      rw [memberBEq_eq h.1, ih h.2]
+
+theorem compBEq_eq {a b : Composite} (h : compBEq a b = true) : a = b := by
+  simp only [compBEq, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
+  rcases h with ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩
+  have hm := membersBEq_eq h2
+  cases a; cases b; simp_all
+
+def co35v : Composite :=
+  { coSu := StructOrUnion.Struct,
+    coMembers := [Member.Member_plain 36 T18, Member.Member_bitfield 37 Intsize.I8 Signedness.Unsigned noattr 4 false,
+      Member.Member_bitfield 38 Intsize.I8 Signedness.Unsigned noattr 4 false,
+      Member.Member_plain 39 T19, Member.Member_plain 40 T0],
+    coAttr := noattr, coSizeof := 8, coAlignof := 4, coRank := 0 }
+
+theorem co35_wit : ((globalenvC pMain).genvCenv.get 35).map (compBEq co35v) = some true := by
+  decide +kernel
+
+theorem co35_ok : (globalenvC pMain).genvCenv.get 35 = some co35v := by
+  have h := co35_wit
+  cases hg : (globalenvC pMain).genvCenv.get 35 with
+  | none => simp [hg] at h
+  | some c =>
+    simp [hg] at h
+    have hc : co35v = c := compBEq_eq h
+    rw [hc]
+
+theorem ptrofs_add_zero_ (ofs : Ptrofs) : Ptrofs.add ofs (Ptrofs.repr 0) = ofs := by
+  rw [show Ptrofs.repr 0 = 0#64 from rfl]
+  simp [Ptrofs.add, Wrd.add]
+
+theorem arg_ptr_eval_ (e : CEnv) (m : Mem) (m₂ : Mem) (vs : List (Option Val))
+    (b : Block) (ofs : Ptrofs)
+    (hL : Loc (globalenvC pMain) fn_is_alu64_op e m (fun _ _ => False) m₂ vs)
+    (hvs : vs[0]? = some (some (Val.Vptr b ofs))) :
+    Cstrategy.EvalSimpleRvalue (globalenvC pMain) e m₂
+      (.Evalof (.Evar 174 T24) T24) (Val.Vptr b ofs) := by
+  have hj : idx fn_is_alu64_op 174 < (decls fn_is_alu64_op).length := by decide
+  have hx : (decls fn_is_alu64_op)[idx fn_is_alu64_op 174].1 = 174 := by rfl
+  have ht : (decls fn_is_alu64_op)[idx fn_is_alu64_op 174].2 = T24 := by rfl
+  have hget : e.get 174 = some (m.nextblock + 0, T24) := by
+    have h := hL.get hj hx ht
+    have hidx : idx fn_is_alu64_op 174 = 0 := by rfl
+    simpa [hidx] using h
+  exact ev_frame (e := e) (f := fn_is_alu64_op) (m := m₂) (nb := m.nextblock)
+    (vs := vs) (x := 174) (ty := T24) (j := 0) (chunk := MemoryChunk.Mptr)
+    (v := Val.Vptr b ofs)
+    hL.frame hget (by decide) (by rfl) (by rfl) (by rfl) (by simpa using hvs)
+
+theorem opcode_eval_ (e : CEnv) (m : Mem) (m₂ : Mem) (vs : List (Option Val))
+    (b : Block) (ofs : Ptrofs) (v : Val)
+    (hL : Loc (globalenvC pMain) fn_is_alu64_op e m (fun _ _ => False) m₂ vs)
+    (hvs : vs[0]? = some (some (Val.Vptr b ofs)))
+    (hv : Mem.load .Mint8unsigned m₂ b (Ptrofs.unsigned (Ptrofs.add ofs (Ptrofs.repr 0))) = some v) :
+    Cstrategy.EvalSimpleRvalue (globalenvC pMain) e m₂
+      (Expr.Evalof (Expr.Efield (Expr.Evalof (Expr.Ederef (Expr.Evalof (Expr.Evar 174 T24) T24) T23) T23) 36 T18) T18) v := by
+  have h1 := arg_ptr_eval_ e m m₂ vs b ofs hL hvs
+  have hd : Cstrategy.EvalSimpleRvalue (globalenvC pMain) e m₂
+      (.Evalof (.Ederef (.Evalof (.Evar 174 T24) T24) T23) T23) (Val.Vptr b ofs) := by
+    apply ev_copy
+    · apply lv_deref; exact h1
+    · rfl
+    · rfl
+    · rfl
+  have hl1 : Cstrategy.EvalSimpleLvalue (globalenvC pMain) e m₂
+      (.Efield (.Evalof (.Ederef (.Evalof (.Evar 174 T24) T24) T23) T23) 36 T18) b
+      (Ptrofs.add ofs (Ptrofs.repr 0)) .Full := by
+    apply lv_field
+    · exact hd
+    · rfl
+    · exact co35_ok
+    · rfl
+  exact ev_load hl1 rfl rfl rfl (by simpa [Mem.loadv] using hv)
+
+theorem frame_mem_ {f : Function} (e : CEnv) (m : Mem) (m₂ : Mem) (vs : List (Option Val))
+    (hL : Loc (globalenvC pMain) f e m (fun _ _ => False) m₂ vs) :
+    Mem.UnchangedOn (fun b _ => b < m.nextblock) m m₂ := by
+  have h := hL.fr
+  exact ⟨h.nextblock, fun b o k p hP hv => h.perm b o k p ⟨hP, fun hf => hf⟩ hv,
+    fun b o hP hv hp => h.contents b o ⟨hP, fun hf => hf⟩ hv hp⟩
+
+theorem cast_u8_ (m : Mem) (a : Wrd 32) :
+    semCast (Val.Vint a) T18 T0 m = some (Val.Vint a) := by
+  unfold semCast classifyCast
+  simp [T18, T0, noattr, Archi.ptr64, castIntInt]
+
+theorem cast_32_ (m : Mem) (a : Wrd 32) :
+    semCast (Val.Vint a) T0 T0 m = some (Val.Vint a) := by
+  unfold semCast classifyCast
+  simp [T0, noattr, Archi.ptr64, castIntInt]
+
+theorem semAnd_32_ (m : Mem) (a c : Wrd 32) :
+    semBinaryOperation (globalenvC pMain).genvCenv BinaryOperation.Oand
+      (Val.Vint a) T18 (Val.Vint c) T0 m =
+      some (Val.Vint (Wrd.and a c)) := by
+  have hcb : classifyBinarith T18 T0 = BinarithCase.i Signedness.Signed := rfl
+  have hbt : binarithType (BinarithCase.i Signedness.Signed) = CType.Tint Intsize.I32 Signedness.Signed noattr := rfl
+  simp only [semBinaryOperation, semAnd, semBinarith, hcb]
+  simp only [hbt, cast_u8_, cast_32_]
+  rfl
+
+theorem cmp_eq_32 (m : Mem) (a c : Wrd 32) :
+    semBinaryOperation (globalenvC pMain).genvCenv BinaryOperation.Oeq
+      (Val.Vint a) T0 (Val.Vint c) T0 m =
+      some (Val.ofBool (Wrd.cmp Comparison.Ceq a c)) := by
+  have hc : classifyCmp T0 T0 = CmpCase.default := rfl
+  unfold semBinaryOperation semCmp
+  rw [hc]
+  unfold semBinarith
+  simp only [classifyBinarith, binarithType, T0, cast_32_]
+  rfl
+
+theorem cast_bool_out_1 (m : Mem) :
+    semCast (Val.ofBool true) T0 T21 m = some (Val.Vint (Wrd.repr 32 1)) := by
+  unfold semCast classifyCast
+  simp only [T0, T21, noattr, Archi.ptr64]
+  rfl
+
+theorem cast_bool_out_0 (m : Mem) :
+    semCast (Val.ofBool false) T0 T21 m = some (Val.Vint (Wrd.repr 32 0)) := by
+  unfold semCast classifyCast
+  simp only [T0, T21, noattr, Archi.ptr64]
+  rfl
+
+theorem cast_bool_ibool (m : Mem) (b : Bool) :
+    semCast (Val.ofBool b) T0 typeBool m = some (Val.ofBool b) := by
+  unfold semCast classifyCast
+  cases b <;> rfl
+
+theorem and7_eq7 (a : Wrd 32) :
+    (Wrd.and a (Wrd.repr 32 7) = Wrd.repr 32 7) ↔ (a.toNat % 8 = 7) := by
+  have hand : Wrd.and a (Wrd.repr 32 7) = a &&& 7#32 := rfl
+  have hrepr : (Wrd.repr 32 7 : Wrd 32) = 7#32 := rfl
+  rw [hand, hrepr]
+  have h7 : (7#32 : BitVec 32).toNat = 7 := rfl
+  constructor
+  · intro h
+    have h' := congrArg (fun x : BitVec 32 => x.toNat) h
+    rw [BitVec.toNat_and, h7] at h'
+    have hmod : a.toNat &&& 7 = a.toNat % 8 := Nat.and_two_pow_sub_one_eq_mod a.toNat 3
+    omega
+  · intro h
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_and, h7]
+    have hmod : a.toNat &&& 7 = a.toNat % 8 := Nat.and_two_pow_sub_one_eq_mod a.toNat 3
+    omega
+
+theorem and7_eq5 (a : Wrd 32) :
+    (Wrd.and a (Wrd.repr 32 7) = Wrd.repr 32 5) ↔ (a.toNat % 8 = 5) := by
+  have hand : Wrd.and a (Wrd.repr 32 7) = a &&& 7#32 := rfl
+  have hrepr : (Wrd.repr 32 5 : Wrd 32) = 5#32 := rfl
+  rw [hand, hrepr]
+  have h5 : (5#32 : BitVec 32).toNat = 5 := rfl
+  have h7 : (7#32 : BitVec 32).toNat = 7 := rfl
+  constructor
+  · intro h
+    have h' := congrArg (fun x : BitVec 32 => x.toNat) h
+    rw [BitVec.toNat_and, h7, h5] at h'
+    have hmod : a.toNat &&& 7 = a.toNat % 8 := Nat.and_two_pow_sub_one_eq_mod a.toNat 3
+    omega
+  · intro h
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_and, h7, h5]
+    have hmod : a.toNat &&& 7 = a.toNat % 8 := Nat.and_two_pow_sub_one_eq_mod a.toNat 3
+    omega
+
+theorem cmp_ceq_eq (p q : Wrd 32) :
+    Wrd.cmp Comparison.Ceq p q = decide (p = q) := by
+  rw [Wrd.cmp]; rfl
+
+-- spec: the loaded byte `x` (zero-extended uint8) of `inst->opcode`
+def alu64Spec : Spec.{0} where
+  X := Wrd 32
+  Pre := fun m args x =>
+    ∃ b ofs, args = [Val.Vptr b ofs] ∧
+      b < m.nextblock ∧
+      Mem.load .Mint8unsigned m b (Ptrofs.unsigned ofs) = some (Val.Vint x)
+  Post := fun x _ _ t v _ =>
+    t = E0 ∧ v = Val.Vint (Wrd.repr 32 (if decide (x.toNat % 8 = 7 ∨ x.toNat % 8 = 5) then 1 else 0))
+
+theorem is_alu64_op_body (S : ExtSpec) (hS : LocalStore.ExtHides S)
+    (hge : LocalStore.GenvOk (globalenvC pMain)) :
+    ∀ m args x, alu64Spec.Pre m args x →
+      Flat (globalenvC pMain) (CFundef.Internal fn_is_alu64_op) m args → ∀ n,
+      Wp (c := { S := S, p := pMain, hS := hS, hge := hge, E := fun _ => True,
+                 E_mono := fun _ hn => hn })
+        (alu64Spec.Post x args m) n E0
+        (.Callstate (CFundef.Internal fn_is_alu64_op) args .Kstop m) := by
+  intro m args x hpre hflat n
+  rcases hpre with ⟨b, ofs, rfl, hb, hload⟩
+  apply wp_entry_loc (f := fn_is_alu64_op)
+  · show entryCheck (globalenvC pMain).genvCenv fn_is_alu64_op = true; decide
+  · show frameCheck (globalenvC pMain).genvCenv fn_is_alu64_op = true; decide
+  · rfl
+  · exact hflat.1
+  · intro e m₂ hL
+    unfold fn_is_alu64_op
+    have hu := frame_mem_ e m m₂ _ hL
+    have hbval : Mem.validBlock m b = true := by simp [Mem.validBlock]; omega
+    have hs₂ : Mem.load .Mint8unsigned m₂ b (Ptrofs.unsigned (Ptrofs.add ofs (Ptrofs.repr 0))) =
+        some (Val.Vint x) := by
+      rw [ptrofs_add_zero_ ofs]
+      exact Mem.load_unchangedOn hu hbval (fun o _ _ => by omega) hload
+    have hvs0 : (entryVals fn_is_alu64_op [Val.Vptr b ofs])[0]? =
+        some (some (Val.Vptr b ofs)) := by rfl
+    have hfieldE := opcode_eval_ e m m₂ _ b ofs (Val.Vint x) hL hvs0 hs₂
+    csp_steps
+    csp_set
+    intro m1 hL1
+    have hget311 : e.get 311 = some (m.nextblock + 1, T0) := by
+      have h := hL1.get (x := 311) (ty := T0) (by decide) (by rfl) (by rfl)
+      exact h
+    have hvs311 : (((entryVals fn_is_alu64_op [Val.Vptr b ofs]).set (idx fn_is_alu64_op 311)
+        (some (Val.loadResult MemoryChunk.Mint32 (Val.Vint (Wrd.and x (Wrd.repr 32 7))))))[idx fn_is_alu64_op 311]?) =
+        some (some (Val.Vint (Wrd.and x (Wrd.repr 32 7)))) := by
+      rw [show idx fn_is_alu64_op 311 = 1 from rfl]
+      show (((entryVals fn_is_alu64_op [Val.Vptr b ofs]).set 1 _)[1]?) = _
+      simp only [entryVals, fn_is_alu64_op]
+      rfl
+    have hregE : Cstrategy.EvalSimpleRvalue (globalenvC pMain) e m1
+        (.Evalof (.Evar 311 T0) T0) (Val.Vint (Wrd.and x (Wrd.repr 32 7))) := by
+      have hj : idx fn_is_alu64_op 311 < (decls fn_is_alu64_op).length := by decide
+      have h1 : (decls fn_is_alu64_op)[idx fn_is_alu64_op 311].1 = 311 := by rfl
+      have h2 : (decls fn_is_alu64_op)[idx fn_is_alu64_op 311].2 = T0 := by rfl
+      have hc : declChunk (globalenvC pMain).genvCenv T0 = some .Mint32 := by decide
+      have hvol : typeIsVolatile T0 = false := by decide
+      exact ev_frame hL1.frame hget311 hj h2 hc hvol hvs311
+    csp_steps
+    have heq7 : Cstrategy.EvalSimpleRvalue (globalenvC pMain) e m1
+        (Expr.Ebinop BinaryOperation.Oeq (.Evalof (.Evar 311 T0) T0)
+          (Expr.Eval (Val.Vint (Wrd.repr 32 7)) T0) T0)
+        (Val.ofBool (Wrd.cmp Comparison.Ceq (Wrd.and x (Wrd.repr 32 7)) (Wrd.repr 32 7))) :=
+      ev_binop hregE (ev_val _ _) (cmp_eq_32 m1 (Wrd.and x (Wrd.repr 32 7)) (Wrd.repr 32 7))
+    have hseq : Exec.findRedex .RV
+        ((Expr.Ebinop BinaryOperation.Oeq ((Expr.Evar 311 T0).Evalof T0)
+            (Expr.Eval (Val.Vint (Wrd.repr 32 7)) T0) T0).Eseqor
+          (Expr.Ebinop BinaryOperation.Oeq ((Expr.Evar 311 T0).Evalof T0)
+            (Expr.Eval (Val.Vint (Wrd.repr 32 5)) T0) T0) T0) =
+        some ((fun x => x),
+          ((Expr.Ebinop BinaryOperation.Oeq ((Expr.Evar 311 T0).Evalof T0)
+            (Expr.Eval (Val.Vint (Wrd.repr 32 7)) T0) T0).Eseqor
+          (Expr.Ebinop BinaryOperation.Oeq ((Expr.Evar 311 T0).Evalof T0)
+            (Expr.Eval (Val.Vint (Wrd.repr 32 5)) T0) T0) T0)) := rfl
+    have hb7 : boolVal (Val.ofBool (Wrd.cmp Comparison.Ceq (Wrd.and x (Wrd.repr 32 7)) (Wrd.repr 32 7)))
+        T0 m1 = some (Wrd.cmp Comparison.Ceq (Wrd.and x (Wrd.repr 32 7)) (Wrd.repr 32 7)) :=
+      boolVal_ofBool _ Signedness.Signed noattr m1
+    apply wp_seqor_at (C := fun x => x)
+      (r1 := Expr.Ebinop BinaryOperation.Oeq (.Evalof (.Evar 311 T0) T0)
+        (Expr.Eval (Val.Vint (Wrd.repr 32 7)) T0) T0)
+      (r2 := Expr.Ebinop BinaryOperation.Oeq (.Evalof (.Evar 311 T0) T0)
+        (Expr.Eval (Val.Vint (Wrd.repr 32 5)) T0) T0)
+      (ty := T0)
+      (v := Val.ofBool (Wrd.cmp Comparison.Ceq (Wrd.and x (Wrd.repr 32 7)) (Wrd.repr 32 7)))
+      (b := Wrd.cmp Comparison.Ceq (Wrd.and x (Wrd.repr 32 7)) (Wrd.repr 32 7))
+    · exact hseq
+    · exact heq7
+    · exact hb7
+    · cases h7b : Wrd.cmp Comparison.Ceq (Wrd.and x (Wrd.repr 32 7)) (Wrd.repr 32 7) with
+      | true =>
+        simp only [h7b, ite_true]
+        have hcast := cast_bool_out_1 m1
+        apply wp_ret_loc ‹_› (by rfl) hcast
+        intro m2 h1 h2
+        have hx7 : x.toNat % 8 = 7 := by
+          rw [cmp_ceq_eq, decide_eq_true_eq] at h7b
+          exact (and7_eq7 x).1 h7b
+        simp only [alu64Spec]
+        simp [hx7]
+      | false =>
+        simp only [h7b, Bool.false_eq_true, ite_false]
+        have heq5 : Cstrategy.EvalSimpleRvalue (globalenvC pMain) e m1
+            (Expr.Ebinop BinaryOperation.Oeq (.Evalof (.Evar 311 T0) T0)
+              (Expr.Eval (Val.Vint (Wrd.repr 32 5)) T0) T0)
+            (Val.ofBool (Wrd.cmp Comparison.Ceq (Wrd.and x (Wrd.repr 32 7)) (Wrd.repr 32 5))) :=
+          ev_binop hregE (ev_val _ _) (cmp_eq_32 m1 (Wrd.and x (Wrd.repr 32 7)) (Wrd.repr 32 5))
+        have hbt := cast_bool_ibool m1
+          (Wrd.cmp Comparison.Ceq (Wrd.and x (Wrd.repr 32 7)) (Wrd.repr 32 5))
+        apply wp_paren_at (C := fun x => x)
+          (r := Expr.Ebinop BinaryOperation.Oeq (.Evalof (.Evar 311 T0) T0)
+            (Expr.Eval (Val.Vint (Wrd.repr 32 5)) T0) T0)
+          (tycast := typeBool) (ty := T0)
+          (v1 := Val.ofBool (Wrd.cmp Comparison.Ceq (Wrd.and x (Wrd.repr 32 7)) (Wrd.repr 32 5)))
+          (v := Val.ofBool (Wrd.cmp Comparison.Ceq (Wrd.and x (Wrd.repr 32 7)) (Wrd.repr 32 5)))
+        · rfl
+        · exact heq5
+        · exact hbt
+        · cases h5b : Wrd.cmp Comparison.Ceq (Wrd.and x (Wrd.repr 32 7)) (Wrd.repr 32 5) with
+          | true =>
+            have hcast := cast_bool_out_1 m1
+            apply wp_ret_loc ‹_› (by rfl) hcast
+            intro m2 h1 h2
+            have hx5 : x.toNat % 8 = 5 := by
+              rw [cmp_ceq_eq, decide_eq_true_eq] at h5b
+              exact (and7_eq5 x).1 h5b
+            have hx7 : x.toNat % 8 ≠ 7 := by
+              intro h
+              have h7eq : Wrd.and x (Wrd.repr 32 7) = Wrd.repr 32 7 := (and7_eq7 x).2 h
+              rw [h7eq] at h7b
+              simp only [cmp_ceq_eq, decide_true] at h7b
+              exact absurd h7b (by decide)
+            simp only [alu64Spec]
+            simp [hx5]
+          | false =>
+            have hcast := cast_bool_out_0 m1
+            apply wp_ret_loc ‹_› (by rfl) hcast
+            intro m2 h1 h2
+            have hx5f : ¬ (Wrd.and x (Wrd.repr 32 7) = Wrd.repr 32 5) := by
+              rw [cmp_ceq_eq] at h5b; exact of_decide_eq_false h5b
+            have hx5 : x.toNat % 8 ≠ 5 := by
+              intro h; exact hx5f ((and7_eq5 x).2 h)
+            have hx7f : ¬ (Wrd.and x (Wrd.repr 32 7) = Wrd.repr 32 7) := by
+              rw [cmp_ceq_eq] at h7b; exact of_decide_eq_false h7b
+            have hx7 : x.toNat % 8 ≠ 7 := by
+              intro h; exact hx7f ((and7_eq7 x).2 h)
+            simp only [alu64Spec]
+            simp [hx5, hx7]
+
+theorem is_alu64_op_specOK (S : ExtSpec) (hS : LocalStore.ExtHides S) :
+    Transport.SpecOK S pMain (CFundef.Internal fn_is_alu64_op)
+      (alu64Spec.full (globalenvC pMain) (CFundef.Internal fn_is_alu64_op)) :=
+  specOK_of_wp (c := { S := S, p := pMain, hS := hS,
+                       hge := LocalStore.genvOk_of_check local_check,
+                       E := fun _ => True, E_mono := fun _ hn => hn })
+    (fun _ => trivial) (is_alu64_op_body S hS (LocalStore.genvOk_of_check local_check))
+
+
 end UbpfVerify.ArmJitC

@@ -54,6 +54,8 @@ Toolchain: `leanprover/lean4:v4.35.0`, no Mathlib.
    `to_loadstore_opcode` maps the load/store opcodes to `LS_*` words, and
    `to_condition` maps the 11 conditional-jump opcodes to the ARM64 `Condition`
    codes (`EQ=0` … `LE=13`); all are WP-proved over the extracted C AST.
+   `is_alu64_op(inst)` reads `inst->opcode` through the pointer and returns
+   `true` iff its low 3 bits are `7` (ALU64) or `5` (JMP).
 6. **Non-vacuity** (`UbpfVerify/NonVacuous.lean`). Each function with a WP
    proof above is shown to be reachable and to return at a witness call
    with a concrete argument, by a kernel-checked `checkPreReachedId` run of a
