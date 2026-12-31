@@ -495,4 +495,67 @@ theorem to_loadstore_opcode_specOK (S : ExtSpec) (hS : LocalStore.ExtHides S) :
                        E := fun _ => True, E_mono := fun _ hn => hn })
     (fun _ => trivial) (to_loadstore_opcode_body S hS (LocalStore.genvOk_of_check local_check))
 
+/-- `to_condition(opcode)` of `vm/ubpf_jit_arm64.c`: maps the 11 conditional
+jump opcodes (`opcode & 0xf0` = 16..208 minus CALL/EXIT 128/144) to the ARM64
+`Condition` code (`COND_EQ` = 0, `COND_NE` = 1, `COND_HS` = 2, `COND_LO` = 3,
+`COND_HI` = 8, `COND_LS` = 9, `COND_GE` = 10, `COND_LT` = 11, `COND_GT` = 12,
+`COND_LE` = 13). -/
+def conditionVal (x : Int) : Val :=
+  if x = 16 then Val.Vint (Wrd.repr 32 0)
+  else if x = 32 then Val.Vint (Wrd.repr 32 8)
+  else if x = 48 then Val.Vint (Wrd.repr 32 2)
+  else if x = 160 then Val.Vint (Wrd.repr 32 3)
+  else if x = 176 then Val.Vint (Wrd.repr 32 9)
+  else if x = 64 then Val.Vint (Wrd.repr 32 1)
+  else if x = 80 then Val.Vint (Wrd.repr 32 1)
+  else if x = 96 then Val.Vint (Wrd.repr 32 12)
+  else if x = 112 then Val.Vint (Wrd.repr 32 10)
+  else if x = 192 then Val.Vint (Wrd.repr 32 11)
+  else Val.Vint (Wrd.repr 32 13)
+
+def conditionSpec : Spec.{0} where
+  X := Int
+  Pre := fun _ args x =>
+    (x = 16 ∨ x = 32 ∨ x = 48 ∨ x = 160 ∨ x = 176 ∨ x = 64 ∨ x = 80 ∨ x = 96 ∨
+      x = 112 ∨ x = 192 ∨ x = 208) ∧
+      args = [Val.Vint (Wrd.repr 32 x)]
+  Post := fun x _ _ t v _ => t = E0 ∧ v = conditionVal x
+
+theorem to_condition_body (S : ExtSpec) (hS : LocalStore.ExtHides S)
+    (hge : LocalStore.GenvOk (globalenvC pMain)) :
+    ∀ m args x, conditionSpec.Pre m args x →
+      Flat (globalenvC pMain) (CFundef.Internal fn_to_condition) m args → ∀ n,
+      Wp (c := { S := S, p := pMain, hS := hS, hge := hge, E := fun _ => True,
+                 E_mono := fun _ hn => hn })
+        (conditionSpec.Post x args m) n E0
+        (.Callstate (CFundef.Internal fn_to_condition) args .Kstop m) := by
+  intro m args x hargs hflat n
+  rcases hargs with ⟨hx, rfl⟩
+  apply wp_entry_loc (f := fn_to_condition)
+  · show entryCheck (globalenvC pMain).genvCenv fn_to_condition = true; decide
+  · show frameCheck (globalenvC pMain).genvCenv fn_to_condition = true; decide
+  · rfl
+  · exact hflat.1
+  · intro e m₂ hL
+    unfold fn_to_condition
+    csp_steps
+    csp_set
+    intro m1 hL1
+    csp_steps
+    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+    · csp_simple
+      refine wp_det (det_val_switch (n := _) (v := Val.Vint (Wrd.repr 32 _)) (ty := T18) rfl) ?_
+      csp_steps
+      csp_ret
+      intro m' h1 h2
+      try simp [conditionSpec, conditionVal]
+
+theorem to_condition_specOK (S : ExtSpec) (hS : LocalStore.ExtHides S) :
+    Transport.SpecOK S pMain (CFundef.Internal fn_to_condition)
+      (conditionSpec.full (globalenvC pMain) (CFundef.Internal fn_to_condition)) :=
+  specOK_of_wp (c := { S := S, p := pMain, hS := hS,
+                       hge := LocalStore.genvOk_of_check local_check,
+                       E := fun _ => True, E_mono := fun _ hn => hn })
+    (fun _ => trivial) (to_condition_body S hS (LocalStore.genvOk_of_check local_check))
+
 end UbpfVerify.ArmJitC

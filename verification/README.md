@@ -51,8 +51,9 @@ Toolchain: `leanprover/lean4:v4.35.0`, no Mathlib.
    (`0`/`2`), `to_dp1_opcode` maps `BE`/`LE`/`BSWAP` (opcode 215) by the
    `imm` width (16/32/64) to the `REV16`/`REV32`/`REV64` words,
    `to_dp2_opcode` maps the shift/divide opcodes to `LSLV`-family words, and
-   `to_loadstore_opcode` maps the load/store opcodes to `LS_*` words; all are
-   WP-proved over the extracted C AST.
+   `to_loadstore_opcode` maps the load/store opcodes to `LS_*` words, and
+   `to_condition` maps the 11 conditional-jump opcodes to the ARM64 `Condition`
+   codes (`EQ=0` … `LE=13`); all are WP-proved over the extracted C AST.
 6. **Non-vacuity** (`UbpfVerify/NonVacuous.lean`). Each function with a WP
    proof above is shown to be reachable and to return at a witness call
    with a concrete argument, by a kernel-checked `checkPreReachedId` run of a
