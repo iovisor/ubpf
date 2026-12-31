@@ -1116,4 +1116,178 @@ theorem zeroExt8_eq_of_lt (a : Wrd 32) (h : a.toNat < 256) : Wrd.zeroExt 8 a = a
   apply BitVec.eq_of_toNat_eq
   rw [zeroExt8_toNat, Nat.mod_eq_of_lt h]
 
+def regOpSpecG : Spec.{0} where
+  X := Wrd 32
+  Pre := fun _ args x => x = Wrd.zeroExt 8 x ∧ args = [Val.Vint x] ∧
+    (x.toNat % 8 = 4 ∨ x.toNat % 8 = 5 ∨ x.toNat % 8 = 6 ∨ x.toNat % 8 = 7)
+  Post := fun x _ _ t v _ =>
+    t = E0 ∧ v = Val.Vint (Wrd.zeroExt 8 (Wrd.or (Wrd.zeroExt 8 x) (Wrd.repr 32 8)))
+
+theorem to_reg_op_bodyG (S : ExtSpec) (hS : LocalStore.ExtHides S)
+    (hge : LocalStore.GenvOk (globalenvC pMain)) :
+    ∀ m args x, regOpSpecG.Pre m args x →
+      Flat (globalenvC pMain) (CFundef.Internal fn_to_reg_op) m args → ∀ n,
+      Wp (c := { S := S, p := pMain, hS := hS, hge := hge, E := fun _ => True, E_mono := fun _ hn => hn })
+        (regOpSpecG.Post x args m) n E0
+        (.Callstate (CFundef.Internal fn_to_reg_op) args .Kstop m) := by
+  intro m args x hpre hflat n
+  rcases hpre with ⟨hze, hargs, hcls⟩
+  change args = [Val.Vint (x : Wrd 32)] at hargs
+  subst hargs
+  apply wp_entry_loc (f := fn_to_reg_op)
+  · show entryCheck (globalenvC pMain).genvCenv fn_to_reg_op = true; decide
+  · show frameCheck (globalenvC pMain).genvCenv fn_to_reg_op = true; decide
+  · rfl
+  · exact hflat.1
+  · intro e m₂ hL
+    unfold fn_to_reg_op
+    csp_steps
+    csp_set
+    intro m1 hL1
+    csp_steps
+    -- build register eval etc.
+    have hget : e.get 311 = some (m.nextblock + idx fn_to_reg_op 311, T0) := by
+      have h := hL1.get (x := 311) (ty := T0) (by decide) (by rfl) (by rfl)
+      exact h
+    have hvs : ((entryVals fn_to_reg_op [Val.Vint (Wrd.zeroExt 8 x)]).set (idx fn_to_reg_op 311)
+        (some (Val.Vint (Wrd.and (Wrd.zeroExt 8 x) (Wrd.repr 32 7)))))[idx fn_to_reg_op 311]? =
+        some (some (Val.Vint (Wrd.and (Wrd.zeroExt 8 x) (Wrd.repr 32 7)))) := by
+      rw [show idx fn_to_reg_op 311 = 1 from rfl]
+      simp only [entryVals, fn_to_reg_op]
+      rfl
+    have hreg : Cstrategy.EvalSimpleRvalue (globalenvC pMain) e m1
+        (.Evalof (.Evar 311 T0) T0) (Val.Vint (Wrd.and (Wrd.zeroExt 8 x) (Wrd.repr 32 7))) := by
+      have hj : idx fn_to_reg_op 311 < (decls fn_to_reg_op).length := by decide
+      have h2 : (decls fn_to_reg_op)[idx fn_to_reg_op 311].2 = T0 := by rfl
+      have hc : declChunk (globalenvC pMain).genvCenv T0 = some .Mint32 := by decide
+      have hvol : typeIsVolatile T0 = false := by decide
+      exact ev_frame hL1.frame hget hj h2 hc hvol hvs
+    have heq_iff : ((Wrd.and (Wrd.zeroExt 8 x) (Wrd.repr 32 7)).eq (Wrd.repr 32 7)) = true ↔
+        Wrd.and (Wrd.zeroExt 8 x) (Wrd.repr 32 7) = Wrd.repr 32 7 := by
+      rw [Wrd.eq]; simp
+    have hget36 : e.get 36 = some (m.nextblock + idx fn_to_reg_op 36, T18) := by
+      have h := hL1.get (x := 36) (ty := T18) (by decide) (by rfl) (by rfl)
+      exact h
+    have hvs36 : (entryVals fn_to_reg_op [Val.Vint x])[0]? =
+        some (some (Val.Vint (Wrd.zeroExt 8 x))) := by
+      unfold entryVals
+      simp [fn_to_reg_op, argVal, accessMode, T18, Val.loadResult]
+    have hargE : Cstrategy.EvalSimpleRvalue (globalenvC pMain) e m1
+        (.Evalof (.Evar 36 T18) T18) (Val.Vint (Wrd.zeroExt 8 x)) := by
+      have hj : idx fn_to_reg_op 36 < (decls fn_to_reg_op).length := by decide
+      have h2 : (decls fn_to_reg_op)[idx fn_to_reg_op 36].2 = T18 := by rfl
+      have hc : declChunk (globalenvC pMain).genvCenv T18 = some .Mint8unsigned := by decide
+      have hvol : typeIsVolatile T18 = false := by decide
+      exact ev_frame hL1.frame hget36 hj h2 hc hvol hvs36
+    csp_seqor
+    simp only [heq_iff]
+    by_cases h7 : Wrd.and (Wrd.zeroExt 8 x) (Wrd.repr 32 7) = Wrd.repr 32 7
+    · simp only [h7, if_true]
+      apply wp_seqor_at (C := fun e => e.Eseqor (Expr.Ebinop BinaryOperation.Oeq (.Evalof (.Evar 311 T0) T0) (Expr.Eval (Val.Vint (Wrd.repr 32 6)) T0) T0) T0)
+        (r1 := Expr.Eval (Val.Vint 1) T0)
+        (r2 := Expr.Ebinop BinaryOperation.Oeq (.Evalof (.Evar 311 T0) T0) (Expr.Eval (Val.Vint (Wrd.repr 32 5)) T0) T0)
+        (ty := T0) (v := Val.Vint 1) (b := true)
+      · rfl
+      · exact ev_val _ _
+      · exact boolVal_int (x := 1) Signedness.Signed noattr m1 (by decide)
+      · simp only [if_true]
+        csp_seqor
+        csp_steps
+        refine wp_or_step S hS hge e m1 x hargE _ _ n _ ?_
+        csp_steps
+        have hcast : semCast (Val.Vint (Wrd.or (Wrd.zeroExt 8 x) (Wrd.repr 32 8))) T0 T18 m1 =
+            some (Val.Vint (Wrd.zeroExt 8 (Wrd.or (Wrd.zeroExt 8 x) (Wrd.repr 32 8)))) := by
+          unfold semCast classifyCast
+          simp [T0, T18, noattr, castIntInt]
+        apply wp_ret_loc ‹_› (by rfl) hcast
+        intro m2 _ _
+        simp only [regOpSpecG]
+        simp
+    · simp only [h7, decide_false, if_false, Bool.false_eq_true]
+      csp_paren
+      have h4e : ((Wrd.zeroExt 8 x).and (Wrd.repr 32 7)).eq (Wrd.repr 32 4) =
+          decide ((Wrd.zeroExt 8 x).and (Wrd.repr 32 7) = Wrd.repr 32 4) := by
+        rw [Wrd.eq]; rfl
+      have h4b : ((Wrd.zeroExt 8 x).and (Wrd.repr 32 7)).eq (Wrd.repr 32 4) = true ↔
+          Wrd.and (Wrd.zeroExt 8 x) (Wrd.repr 32 7) = Wrd.repr 32 4 := by
+        rw [h4e, decide_eq_true_eq]
+      csp_seqor
+      simp only [h4b]
+      by_cases h4c : Wrd.and (Wrd.zeroExt 8 x) (Wrd.repr 32 7) = Wrd.repr 32 4
+      · simp only [h4c, if_true]
+        csp_seqor
+        csp_steps
+        refine wp_or_step S hS hge e m1 x hargE _ _ n _ ?_
+        csp_steps
+        have hcast : semCast (Val.Vint (Wrd.or (Wrd.zeroExt 8 x) (Wrd.repr 32 8))) T0 T18 m1 =
+            some (Val.Vint (Wrd.zeroExt 8 (Wrd.or (Wrd.zeroExt 8 x) (Wrd.repr 32 8)))) := by
+          unfold semCast classifyCast
+          simp [T0, T18, noattr, castIntInt]
+        apply wp_ret_loc ‹_› (by rfl) hcast
+        intro m2 _ _
+        have hx : (Wrd.zeroExt 8 x).toNat % 8 = 4 := (and7_eq_gen (Wrd.zeroExt 8 x) 4 (by decide)).1 h4c
+        simp only [regOpSpecG]
+        simp [hx]
+      · simp only [h4c, if_false, Bool.false_eq_true]
+        csp_paren
+        csp_seqor
+        have h5e : ((Wrd.zeroExt 8 x).and (Wrd.repr 32 7)).eq (Wrd.repr 32 5) =
+            decide ((Wrd.zeroExt 8 x).and (Wrd.repr 32 7) = Wrd.repr 32 5) := by
+          rw [Wrd.eq]; rfl
+        have h5b : ((Wrd.zeroExt 8 x).and (Wrd.repr 32 7)).eq (Wrd.repr 32 5) = true ↔
+            Wrd.and (Wrd.zeroExt 8 x) (Wrd.repr 32 7) = Wrd.repr 32 5 := by
+          rw [h5e, decide_eq_true_eq]
+        simp only [h5b]
+        by_cases h5c : Wrd.and (Wrd.zeroExt 8 x) (Wrd.repr 32 7) = Wrd.repr 32 5
+        · simp only [h5c, if_true]
+          csp_steps
+          refine wp_or_step S hS hge e m1 x hargE _ _ n _ ?_
+          csp_steps
+          have hcast : semCast (Val.Vint (Wrd.or (Wrd.zeroExt 8 x) (Wrd.repr 32 8))) T0 T18 m1 =
+              some (Val.Vint (Wrd.zeroExt 8 (Wrd.or (Wrd.zeroExt 8 x) (Wrd.repr 32 8)))) := by
+            unfold semCast classifyCast
+            simp [T0, T18, noattr, castIntInt]
+          apply wp_ret_loc ‹_› (by rfl) hcast
+          intro m2 _ _
+          simp only [regOpSpecG]
+          simp
+        · simp only [h5c, if_false, Bool.false_eq_true]
+          csp_paren
+          apply wp_val_if (boolVal_ofBool _ Signedness.Signed noattr m1)
+          · intro hbt
+            csp_steps
+            refine wp_or_step S hS hge e m1 x hargE _ _ n _ ?_
+            csp_steps
+            have hcast : semCast (Val.Vint (Wrd.or (Wrd.zeroExt 8 x) (Wrd.repr 32 8))) T0 T18 m1 =
+                some (Val.Vint (Wrd.zeroExt 8 (Wrd.or (Wrd.zeroExt 8 x) (Wrd.repr 32 8)))) := by
+              unfold semCast classifyCast
+              simp [T0, T18, noattr, castIntInt]
+            apply wp_ret_loc ‹_› (by rfl) hcast
+            intro m2 _ _
+            simp only [regOpSpecG]
+            simp
+          · intro hbf
+            exfalso
+            have hm6 : Wrd.and (Wrd.zeroExt 8 x) (Wrd.repr 32 7) ≠ Wrd.repr 32 6 := by
+              intro h
+              have e6 : ((Wrd.zeroExt 8 x).and (Wrd.repr 32 7)).eq (Wrd.repr 32 6) =
+                  decide (Wrd.and (Wrd.zeroExt 8 x) (Wrd.repr 32 7) = Wrd.repr 32 6) := by
+                rw [Wrd.eq]; rfl
+              rw [e6, decide_eq_true h] at hbf
+              exact absurd hbf (by decide)
+            rcases hcls with h4v | h5v | h6v | h7v
+            · exact h4c ((and7_eq_gen (Wrd.zeroExt 8 x) 4 (by decide)).2 (by rw [zx_mod8 (x : Wrd 32)]; exact h4v))
+            · exact h5c ((and7_eq_gen (Wrd.zeroExt 8 x) 5 (by decide)).2 (by rw [zx_mod8 (x : Wrd 32)]; exact h5v))
+            · exact hm6 ((and7_eq_gen (Wrd.zeroExt 8 x) 6 (by decide)).2 (by rw [zx_mod8 (x : Wrd 32)]; exact h6v))
+            · exact h7 ((and7_eq_gen (Wrd.zeroExt 8 x) 7 (by decide)).2 (by rw [zx_mod8 (x : Wrd 32)]; exact h7v))
+
+theorem to_reg_op_specOKG (S : ExtSpec) (hS : LocalStore.ExtHides S) :
+    Transport.SpecOK S pMain (CFundef.Internal fn_to_reg_op)
+      (regOpSpecG.full (globalenvC pMain) (CFundef.Internal fn_to_reg_op)) :=
+  specOK_of_wp (c := { S := S, p := pMain, hS := hS,
+                       hge := LocalStore.genvOk_of_check local_check,
+                       E := fun _ => True, E_mono := fun _ hn => hn })
+    (fun _ => trivial) (to_reg_op_bodyG S hS (LocalStore.genvOk_of_check local_check))
+
+
 end UbpfVerify.ArmJitC

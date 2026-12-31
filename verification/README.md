@@ -58,7 +58,9 @@ Toolchain: `leanprover/lean4:v4.35.0`, no Mathlib.
    `true` iff its low 3 bits are `7` (ALU64) or `5` (JMP).
    `to_reg_op` (a 4-condition `||` chain) is WP-proved: for an opcode of
    class 7 it returns `opcode | 8`; the witness `main` in `pReg` calls it
-   with 79 and is shown reached and returning.
+   with 79 and is shown reached and returning.  `regOpSpecG` generalises
+   this to classes 4/5/6/7 (the whole `to_reg_op` fast path), also proved over
+   the unmodified C with its own non-vacuity witness.
 6. **Non-vacuity** (`UbpfVerify/NonVacuous.lean`). Each function with a WP
    proof above is shown to be reachable and to return at a witness call
    with a concrete argument, by a kernel-checked `checkPreReachedId` run of a

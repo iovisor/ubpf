@@ -509,4 +509,22 @@ theorem regMain_returns_sound (S : ExtSpec) :
       v = Val.Vint (Wrd.repr 32 0) :=
   main_returns_sound S regMain_returns
 
+
+/-- The class-4/5/6/7 `to_reg_op` spec is reached by the same `pReg` witness. -/
+theorem regChk_soundG (m : Mem) (args : List Val) (h : regChk m args = true) :
+    ∃ x, UbpfVerify.ArmJitC.regOpSpecG.Pre m args x := by
+  unfold regChk at h
+  split at h
+  · rename_i a
+    have hv : a = (Wrd.repr 32 79 : Wrd 32) := of_decide_eq_true h
+    refine ⟨(Wrd.repr 32 79 : Wrd 32), ?_, ?_, ?_⟩
+    · exact (UbpfVerify.ArmJitC.zeroExt8_eq_of_lt _ (by decide)).symm
+    · simp [hv]
+    · decide
+  · cases h
+
+theorem to_reg_op_pre_reachedG (S : ExtSpec) :
+    FunPreReachedId S pReg 328 UbpfVerify.ArmJitC.regOpSpecG.Pre :=
+  preReachedId_of_check (noExt_sound S) regChk_soundG reg_check
+
 end UbpfVerify.NonVacuous
