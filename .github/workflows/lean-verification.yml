@@ -26,3 +26,5 @@ jobs:
           lake build ubpf-verify-axioms
           lake env .lake/build/bin/ubpf-verify-axioms UbpfVerify UbpfVerify.ArmRefinement UbpfVerify.ArmLogicalRefinement UbpfVerify.X86Refinement UbpfVerify.InsnValidProof UbpfVerify.ArmJitCProof UbpfVerify.NonVacuous
           lake env .lake/build/bin/ubpf-verify-axioms --expect-violation UbpfVerify.AxiomSelftest
+      - name: Fresh-extract Klean verification
+        run: ./verification/scripts/klean-verify.sh

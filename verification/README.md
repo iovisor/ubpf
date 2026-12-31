@@ -74,6 +74,21 @@ Toolchain: `leanprover/lean4:v4.35.0`, no Mathlib.
    `sorry` and `native_decide` are rejected. A coverage check in the gate
    asserts each main theorem references its C/ISA definition.
 
+## Fresh-extract verification with the Klean engine
+
+`klean` is consumed directly as the engine (`verification/lakefile.toml`, pinned
+to `eunomia-bpf/klean` `main`), which also supplies the ProofCert C frontend,
+the ISA libraries and `Klean.AxiomGate`; no separate dependency pins remain.
+
+`.klean.toml` at the repository root lists the unmodified C units
+(`vm/ubpf_jit_arm64.c`, `vm/ubpf_jit_x86_64.c`, `vm/ubpf_vm.c`,
+`vm/ubpf_instruction_valid.c`). `./verification/scripts/klean-verify.sh`
+re-extracts them on every run into the gitignored `.klean/work`, checks every
+extracted function's AST hash against the recorded proof store
+(`verification/klean/ast-hashes.json`, 191 functions), builds the proof bundle
+`verification/klean/` and runs the engine's meta-audit (allowed axioms only,
+no `sorry`/`native_decide`/`bv_decide`, 100% function coverage).
+
 ## Reproduce
 
 ```

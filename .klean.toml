@@ -1,0 +1,5 @@
+# Fresh-extract verification of the unmodified C units with Klean.
+compile_commands = "verification/klean/compile_commands.json"
+targets = ["vm/ubpf_jit_arm64.c", "vm/ubpf_jit_x86_64.c", "vm/ubpf_vm.c", "vm/ubpf_instruction_valid.c"]
+proofs = "verification/klean"
+proof_store = "verification/klean"
