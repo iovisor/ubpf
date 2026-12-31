@@ -116,6 +116,50 @@ theorem to_addsub_opcode_15_spec (S : ExtSpec) (hS : LocalStore.ExtHides S)
     csp_ret
     wpa_finish
 
+/-- `to_logical_opcode(79) = 0x20000000` (ORR), discharged by the same generic
+solver: one `wpa_switch` arm plus the generic return/postcondition steps. -/
+theorem to_logical_opcode_79_spec (S : ExtSpec) (hS : LocalStore.ExtHides S)
+    (hge : LocalStore.GenvOk (globalenvC pMain)) (m : Mem) (n : Nat)
+    (hflat : Flat (globalenvC pMain) (CFundef.Internal fn_to_logical_opcode) m [Val.Vint (Wrd.repr 32 79)]) :
+    Wp (c := { S := S, p := pMain, hS := hS, hge := hge, E := fun _ => True, E_mono := fun _ hn => hn })
+        (fun t v _ => t = E0 ∧ v = Val.Vint (Wrd.repr 32 536870912)) n E0
+        (.Callstate (CFundef.Internal fn_to_logical_opcode) [Val.Vint (Wrd.repr 32 79)] .Kstop m) := by
+  apply wp_entry_loc (f := fn_to_logical_opcode)
+  · show entryCheck (globalenvC pMain).genvCenv fn_to_logical_opcode = true; decide
+  · show frameCheck (globalenvC pMain).genvCenv fn_to_logical_opcode = true; decide
+  · rfl
+  · exact hflat.1
+  · intro e m₂ hL
+    unfold fn_to_logical_opcode
+    wpa_switch 79
+    csp_ret
+    wpa_finish
+
+/-- `to_dp1_opcode(215, 16) = 0x5AC00000` (REV16): the nested `switch`
+dispatches through two `wpa_switch` calls. -/
+theorem to_dp1_opcode_215_16_spec (S : ExtSpec) (hS : LocalStore.ExtHides S)
+    (hge : LocalStore.GenvOk (globalenvC pMain)) (m : Mem) (n : Nat)
+    (hflat : Flat (globalenvC pMain) (CFundef.Internal fn_to_dp1_opcode) m
+      [Val.Vint (Wrd.repr 32 215), Val.Vint (Wrd.repr 32 16)]) :
+    Wp (c := { S := S, p := pMain, hS := hS, hge := hge, E := fun _ => True, E_mono := fun _ hn => hn })
+        (fun t v _ => t = E0 ∧ v = Val.Vint (Wrd.repr 32 1522533376)) n E0
+        (.Callstate (CFundef.Internal fn_to_dp1_opcode)
+          [Val.Vint (Wrd.repr 32 215), Val.Vint (Wrd.repr 32 16)] .Kstop m) := by
+  apply wp_entry_loc (f := fn_to_dp1_opcode)
+  · show entryCheck (globalenvC pMain).genvCenv fn_to_dp1_opcode = true; decide
+  · show frameCheck (globalenvC pMain).genvCenv fn_to_dp1_opcode = true; decide
+  · rfl
+  · exact hflat.1
+  · intro e m₂ hL
+    unfold fn_to_dp1_opcode
+    wpa_switch 215
+    csp_simple
+    apply wp_val_switch (v := Val.Vint (Wrd.repr 32 16)) (ty := T20) (z := 16) (by decide)
+    csp_steps
+    csp_steps
+    csp_ret
+    wpa_finish
+
 end UbpfVerify.ArmJitC
 
 end UbpfVerify.WpAuto
