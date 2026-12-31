@@ -87,6 +87,7 @@ def main (args : List String) : IO UInt32 := do
       ("UbpfVerify.WpAuto.UbpfVerify.ArmJitC.to_condition_16_spec", "UbpfVerify.CSrc.ArmJitSrc.fn_to_condition"),
       ("UbpfVerify.WpAuto.UbpfVerify.ArmJitC.to_loadstore_opcode_97_spec", "UbpfVerify.CSrc.ArmJitSrc.fn_to_loadstore_opcode"),
       ("UbpfVerify.WpAuto.UbpfVerify.ArmJitC.to_dp2_opcode_100_spec", "UbpfVerify.CSrc.ArmJitSrc.fn_to_dp2_opcode"),
+      ("UbpfVerify.WpAuto.UbpfVerify.ArmJitC.is_simple_imm_183_spec", "UbpfVerify.CSrc.ArmJitSrc.fn_is_simple_imm"),
       ("UbpfVerify.NonVacuous.sz_pre_reached", "UbpfVerify.ArmJitC.szSpec"),
       ("UbpfVerify.NonVacuous.align_pre_reached", "UbpfVerify.ArmJitC.alignSpec"),
       ("UbpfVerify.NonVacuous.range_pre_reached", "UbpfVerify.InsnValid.rangeSpec"),

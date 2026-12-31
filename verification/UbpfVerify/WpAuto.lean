@@ -239,6 +239,90 @@ theorem to_dp2_opcode_100_spec (S : ExtSpec) (hS : LocalStore.ExtHides S)
     wpa_finish
 
 
+/-- Generic evaluation of the `ebpf_inst.opcode` field through a pointer argument
+(`struct ebpf_inst const*` at `Evar 174`): used by the opcode predicates. -/
+theorem opcode_eval_gen (f : Function) (e : CEnv) (m : Mem) (m₂ : Mem) (vs : List (Option Val))
+    (b : Block) (ofs : Ptrofs) (v : Val)
+    (hL : Loc (globalenvC pMain) f e m (fun _ _ => False) m₂ vs)
+    (hj : idx f 174 < (decls f).length)
+    (hx : (decls f)[idx f 174].1 = 174)
+    (ht : (decls f)[idx f 174].2 = T24)
+    (hvs : vs[idx f 174]? = some (some (Val.Vptr b ofs)))
+    (hv : Mem.load .Mint8unsigned m₂ b (Ptrofs.unsigned (Ptrofs.add ofs (Ptrofs.repr 0))) = some v) :
+    Cstrategy.EvalSimpleRvalue (globalenvC pMain) e m₂
+      (Expr.Evalof (Expr.Efield (Expr.Evalof (Expr.Ederef (Expr.Evalof (Expr.Evar 174 T24) T24) T23) T23) 36 T18) T18) v := by
+  have hget : e.get 174 = some (m.nextblock + idx f 174, T24) := hL.get (x := 174) (ty := T24) hj hx ht
+  have h1 : Cstrategy.EvalSimpleRvalue (globalenvC pMain) e m₂ (.Evalof (.Evar 174 T24) T24) (Val.Vptr b ofs) :=
+    ev_frame (e := e) (f := f) (m := m₂) (nb := m.nextblock) (vs := vs)
+      (x := 174) (ty := T24) (j := idx f 174) (chunk := MemoryChunk.Mptr) (v := Val.Vptr b ofs)
+      hL.frame hget hj ht (by decide) (by decide) hvs
+  have hd : Cstrategy.EvalSimpleRvalue (globalenvC pMain) e m₂
+      (.Evalof (.Ederef (.Evalof (.Evar 174 T24) T24) T23) T23) (Val.Vptr b ofs) := by
+    apply ev_copy
+    · apply lv_deref; exact h1
+    · rfl
+    · rfl
+    · rfl
+  have hl1 : Cstrategy.EvalSimpleLvalue (globalenvC pMain) e m₂
+      (.Efield (.Evalof (.Ederef (.Evalof (.Evar 174 T24) T24) T23) T23) 36 T18) b
+      (Ptrofs.add ofs (Ptrofs.repr 0)) .Full := by
+    apply lv_field
+    · exact hd
+    · rfl
+    · exact UbpfVerify.ArmJitC.co35_ok
+    · rfl
+  exact ev_load hl1 rfl rfl rfl (by simpa [Mem.loadv] using hv)
+
+/-- The loaded opcode byte of a `struct ebpf_inst const*` argument, unchanged by
+the callee's frame. -/
+theorem opcode_byte_gen (f : Function) (e : CEnv) (m : Mem) (m₂ : Mem) (vs : List (Option Val))
+    (b : Block) (ofs : Ptrofs) (v : Val)
+    (hL : Loc (globalenvC pMain) f e m (fun _ _ => False) m₂ vs)
+    (hwf : Mem.Wf m)
+    (hv : Mem.load .Mint8unsigned m b (Ptrofs.unsigned ofs) = some v) :
+    Mem.load .Mint8unsigned m₂ b (Ptrofs.unsigned (Ptrofs.add ofs (Ptrofs.repr 0))) = some v := by
+  have hu := UbpfVerify.ArmJitC.frame_mem_ e m m₂ _ hL
+  have hbval : Mem.validBlock m b = true := valid_of_load hwf hv
+  have hbn : b < m.nextblock := by simpa [Mem.validBlock] using hbval
+  rw [UbpfVerify.ArmJitC.ptrofs_add_zero_ ofs]
+  exact Mem.load_unchangedOn hu hbval (fun o _ _ => by omega) hv
+
+/-- `is_simple_imm(inst)` with opcode byte `183`: returns `1`. -/
+theorem is_simple_imm_183_spec (S : ExtSpec) (hS : LocalStore.ExtHides S)
+    (hge : LocalStore.GenvOk (globalenvC pMain)) (m : Mem) (n : Nat) (b : Block) (ofs : Ptrofs)
+    (hflat : Flat (globalenvC pMain) (CFundef.Internal fn_is_simple_imm) m [Val.Vptr b ofs])
+    (hbyte : Mem.load .Mint8unsigned m b (Ptrofs.unsigned ofs) = some (Val.Vint (Wrd.repr 32 183))) :
+    Wp (c := { S := S, p := pMain, hS := hS, hge := hge, E := fun _ => True, E_mono := fun _ hn => hn })
+        (fun t v _ => t = E0 ∧ v = Val.Vint (Wrd.repr 32 1)) n E0
+        (.Callstate (CFundef.Internal fn_is_simple_imm) [Val.Vptr b ofs] .Kstop m) := by
+  apply wp_entry_loc (f := fn_is_simple_imm)
+  · show entryCheck (globalenvC pMain).genvCenv fn_is_simple_imm = true; decide
+  · show frameCheck (globalenvC pMain).genvCenv fn_is_simple_imm = true; decide
+  · rfl
+  · exact hflat.1
+  · intro e m₂ hL
+    unfold fn_is_simple_imm
+    csp_steps
+    have hv : Mem.load .Mint8unsigned m₂ b (Ptrofs.unsigned (Ptrofs.add ofs (Ptrofs.repr 0))) =
+        some (Val.Vint (Wrd.repr 32 183)) :=
+      opcode_byte_gen fn_is_simple_imm e m m₂ _ b ofs _ hL hflat.1 hbyte
+    have hev := opcode_eval_gen fn_is_simple_imm e m m₂ _ b ofs (Val.Vint (Wrd.repr 32 183)) hL
+      (by decide) (by rfl) (by rfl) (by rfl) hv
+    apply wp_simple (r := Expr.Evalof (Expr.Efield (Expr.Evalof (Expr.Ederef (Expr.Evalof (Expr.Evar 174 T24) T24) T23) T23) 36 T18) T18)
+      (v := Val.Vint (Wrd.repr 32 183))
+    · rfl
+    · intro _ _ h; cases h
+    · exact hev
+    apply wp_val_switch (v := Val.Vint (Wrd.repr 32 183)) (ty := T18) (z := 183) (by decide)
+    csp_steps
+    csp_steps
+    csp_ret
+    intro m' _ _
+    refine ⟨trivial, ?_⟩
+    have h1 : (if (Wrd.repr 32 1 == (0 : Wrd 32)) = true then (0 : Wrd 32) else 1) = Wrd.repr 32 1 := by decide
+    rw [h1]
+
+
 end UbpfVerify.ArmJitC
 
 end UbpfVerify.WpAuto

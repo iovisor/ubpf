@@ -62,7 +62,8 @@ Toolchain: `leanprover/lean4:v4.35.0`, no Mathlib.
    functions (`to_addsub_opcode`, `to_logical_opcode`, nested
    `to_dp1_opcode`, `to_dp2_opcode`, `to_condition`, `to_loadstore_opcode`)
    are proved via the generic `WpAuto` tactic with a one-line `Wp` spec and
-   no per-function stepping.  `regOpSpecG` generalises
+   no per-function stepping; `is_simple_imm` (pointer-loaded opcode field,
+   `opcode_eval_gen`/`opcode_byte_gen`) is proved the same way.  `regOpSpecG` generalises
    this to classes 4/5/6/7 (the whole `to_reg_op` fast path), also proved over
    the unmodified C with its own non-vacuity witness.
 6. **Non-vacuity** (`UbpfVerify/NonVacuous.lean`). Each function with a WP
