@@ -451,4 +451,62 @@ theorem alu64_op_pre_reached (S : ExtSpec) :
     FunPreReachedId S pAlu 323 UbpfVerify.ArmJitC.alu64Spec.Pre :=
   preReachedId_of_check (noExt_sound S) aluChk_sound alu_check
 
+
+/-! ## `to_reg_op` witness -/
+
+/-- Witness `main` calling `to_reg_op(79)` (ALU64, class 7) and returning 0. -/
+def fn_regMain : CompCert.Function :=
+  { fnReturn := T0, fnCallconv := ccDefault, fnParams := [],
+    fnVars := [(450, T18)],
+    fnBody :=
+      Statement.Ssequence
+        (Statement.Sdo (Expr.Eassign (Expr.Evar 450 T18)
+          (Expr.Ecall (Expr.Evalof (Expr.Evar 328 T128) T128)
+            (Exprlist.Econs (Expr.Eval (Val.Vint (Wrd.repr 32 79)) T18) Exprlist.Enil) T18) T18))
+        (Statement.Sreturn (some (Expr.Eval (Val.Vint (Wrd.repr 32 0)) T0))) }
+
+def pReg : CsyntaxProgram :=
+  { progDefs := (450, Globdef.Gfun (CFundef.Internal fn_regMain)) ::
+      (defs.filter (fun d => d.1 != 450)),
+    progPublic := 450 :: 328 :: pub, progMain := 450,
+    progTypes := types, progCompEnv := p.progCompEnv }
+
+def regChk (_m : Mem) (args : List Val) : Bool :=
+  match args with
+  | [Val.Vint a] => decide (a = (Wrd.repr 32 79 : Wrd 32))
+  | _ => false
+
+theorem regChk_sound (m : Mem) (args : List Val) (h : regChk m args = true) :
+    ∃ x, UbpfVerify.ArmJitC.regOpSpec.Pre m args x := by
+  unfold regChk at h
+  split at h
+  · rename_i a
+    have hv : a = (Wrd.repr 32 79 : Wrd 32) := of_decide_eq_true h
+    refine ⟨(Wrd.repr 32 79 : Wrd 32), ?_⟩
+    refine ⟨?_ze, ?_args, ?_cls⟩
+    · exact (UbpfVerify.ArmJitC.zeroExt8_eq_of_lt _ (by decide)).symm
+
+    · simp [hv]
+    · decide
+  · cases h
+
+theorem reg_check : checkPreReachedId noExt pReg 328 regChk 100 100 = true := by decide +kernel
+
+theorem regMain_returns : checkMainReturns noExt pReg 200
+    (fun v => match v with | Val.Vint a => decide (a = (Wrd.repr 32 0 : Wrd 32)) | _ => false) = true := by
+  decide +kernel
+
+/-- `to_reg_op` is reached with argument 79 and returns; `regOpSpec.Pre` holds. -/
+theorem to_reg_op_pre_reached (S : ExtSpec) :
+    FunPreReachedId S pReg 328 UbpfVerify.ArmJitC.regOpSpec.Pre :=
+  preReachedId_of_check (noExt_sound S) regChk_sound reg_check
+
+theorem regMain_returns_sound (S : ExtSpec) :
+    ∃ s₀ t v m',
+      CompCert.InitialState pReg s₀ ∧
+      CallRun.RunUntil (CompCert.Step S (globalenvC pReg)) (fun s => ∃ v m', s = .Returnstate v .Kstop m')
+        s₀ t (.Returnstate v .Kstop m') ∧
+      v = Val.Vint (Wrd.repr 32 0) :=
+  main_returns_sound S regMain_returns
+
 end UbpfVerify.NonVacuous

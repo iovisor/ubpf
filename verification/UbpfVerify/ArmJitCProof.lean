@@ -1112,4 +1112,8 @@ theorem to_reg_op_specOK (S : ExtSpec) (hS : LocalStore.ExtHides S) :
     (fun _ => trivial) (to_reg_op_body S hS (LocalStore.genvOk_of_check local_check))
 
 
+theorem zeroExt8_eq_of_lt (a : Wrd 32) (h : a.toNat < 256) : Wrd.zeroExt 8 a = a := by
+  apply BitVec.eq_of_toNat_eq
+  rw [zeroExt8_toNat, Nat.mod_eq_of_lt h]
+
 end UbpfVerify.ArmJitC

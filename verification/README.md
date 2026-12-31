@@ -57,7 +57,8 @@ Toolchain: `leanprover/lean4:v4.35.0`, no Mathlib.
    `is_alu64_op(inst)` reads `inst->opcode` through the pointer and returns
    `true` iff its low 3 bits are `7` (ALU64) or `5` (JMP).
    `to_reg_op` (a 4-condition `||` chain) is WP-proved: for an opcode of
-   class 7 it returns `opcode | 8`.
+   class 7 it returns `opcode | 8`; the witness `main` in `pReg` calls it
+   with 79 and is shown reached and returning.
 6. **Non-vacuity** (`UbpfVerify/NonVacuous.lean`). Each function with a WP
    proof above is shown to be reachable and to return at a witness call
    with a concrete argument, by a kernel-checked `checkPreReachedId` run of a
