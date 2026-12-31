@@ -229,4 +229,103 @@ theorem align_specOK (S : ExtSpec) (hS : LocalStore.ExtHides S) :
                        E := fun _ => True, E_mono := fun _ hn => hn })
     (fun _ => trivial) (align_body S hS (LocalStore.genvOk_of_check local_check))
 
+/-- `to_logical_opcode(opcode)` of `vm/ubpf_jit_arm64.c`: the ARM64 logical
+opcode word (`LOG_ORR = 0x20000000`, `LOG_AND = 0`, `LOG_EOR = 0x40000000`)
+selected from a 32-bit eBPF ALU/ALU64 logical opcode. -/
+def logicalOpcodeVal (x : Int) : Val :=
+  if x = 79 ∨ x = 76 ∨ x = 71 ∨ x = 68 then Val.Vint (Wrd.repr 32 536870912)
+  else if x = 95 ∨ x = 92 ∨ x = 87 ∨ x = 84 then Val.Vint (Wrd.repr 32 0)
+  else Val.Vint (Wrd.repr 32 1073741824)
+
+def logicalOpcodeSpec : Spec.{0} where
+  X := Int
+  Pre := fun _ args x =>
+    (x = 79 ∨ x = 95 ∨ x = 175 ∨ x = 76 ∨ x = 92 ∨ x = 172 ∨ x = 68 ∨ x = 84 ∨
+      x = 164 ∨ x = 71 ∨ x = 87 ∨ x = 167) ∧
+      args = [Val.Vint (Wrd.repr 32 x)]
+  Post := fun x _ _ t v _ => t = E0 ∧ v = logicalOpcodeVal x
+
+theorem to_logical_opcode_body (S : ExtSpec) (hS : LocalStore.ExtHides S)
+    (hge : LocalStore.GenvOk (globalenvC pMain)) :
+    ∀ m args x, logicalOpcodeSpec.Pre m args x →
+      Flat (globalenvC pMain) (CFundef.Internal fn_to_logical_opcode) m args → ∀ n,
+      Wp (c := { S := S, p := pMain, hS := hS, hge := hge, E := fun _ => True,
+                 E_mono := fun _ hn => hn })
+        (logicalOpcodeSpec.Post x args m) n E0
+        (.Callstate (CFundef.Internal fn_to_logical_opcode) args .Kstop m) := by
+  intro m args x hargs hflat n
+  rcases hargs with ⟨hx, rfl⟩
+  apply wp_entry_loc (f := fn_to_logical_opcode)
+  · show entryCheck (globalenvC pMain).genvCenv fn_to_logical_opcode = true; decide
+  · show frameCheck (globalenvC pMain).genvCenv fn_to_logical_opcode = true; decide
+  · rfl
+  · exact hflat.1
+  · intro e m₂ hL
+    unfold fn_to_logical_opcode
+    csp_steps
+    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+    · csp_steps
+      csp_simple
+      refine wp_det (det_val_switch (n := _) (v := Val.Vint (Wrd.repr 32 _)) (ty := T0) rfl) ?_
+      csp_steps
+      csp_ret
+      intro m' h1 h2
+      try simp [logicalOpcodeSpec, logicalOpcodeVal]
+
+theorem to_logical_opcode_specOK (S : ExtSpec) (hS : LocalStore.ExtHides S) :
+    Transport.SpecOK S pMain (CFundef.Internal fn_to_logical_opcode)
+      (logicalOpcodeSpec.full (globalenvC pMain) (CFundef.Internal fn_to_logical_opcode)) :=
+  specOK_of_wp (c := { S := S, p := pMain, hS := hS,
+                       hge := LocalStore.genvOk_of_check local_check,
+                       E := fun _ => True, E_mono := fun _ hn => hn })
+    (fun _ => trivial) (to_logical_opcode_body S hS (LocalStore.genvOk_of_check local_check))
+
+/-- `to_addsub_opcode(opcode)` of `vm/ubpf_jit_arm64.c`: `AS_ADD = 0` for
+`add` (4, 12, 7, 15), `AS_SUB = 2` for `sub` (20, 28, 23, 31). -/
+def addsubOpcodeVal (x : Int) : Val :=
+  if x = 4 ∨ x = 12 ∨ x = 7 ∨ x = 15 then Val.Vint (Wrd.repr 32 0)
+  else Val.Vint (Wrd.repr 32 2)
+
+def addsubOpcodeSpec : Spec.{0} where
+  X := Int
+  Pre := fun _ args x =>
+    (x = 4 ∨ x = 12 ∨ x = 7 ∨ x = 15 ∨ x = 20 ∨ x = 28 ∨ x = 23 ∨ x = 31) ∧
+      args = [Val.Vint (Wrd.repr 32 x)]
+  Post := fun x _ _ t v _ => t = E0 ∧ v = addsubOpcodeVal x
+
+theorem to_addsub_opcode_body (S : ExtSpec) (hS : LocalStore.ExtHides S)
+    (hge : LocalStore.GenvOk (globalenvC pMain)) :
+    ∀ m args x, addsubOpcodeSpec.Pre m args x →
+      Flat (globalenvC pMain) (CFundef.Internal fn_to_addsub_opcode) m args → ∀ n,
+      Wp (c := { S := S, p := pMain, hS := hS, hge := hge, E := fun _ => True,
+                 E_mono := fun _ hn => hn })
+        (addsubOpcodeSpec.Post x args m) n E0
+        (.Callstate (CFundef.Internal fn_to_addsub_opcode) args .Kstop m) := by
+  intro m args x hargs hflat n
+  rcases hargs with ⟨hx, rfl⟩
+  apply wp_entry_loc (f := fn_to_addsub_opcode)
+  · show entryCheck (globalenvC pMain).genvCenv fn_to_addsub_opcode = true; decide
+  · show frameCheck (globalenvC pMain).genvCenv fn_to_addsub_opcode = true; decide
+  · rfl
+  · exact hflat.1
+  · intro e m₂ hL
+    unfold fn_to_addsub_opcode
+    csp_steps
+    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+    · csp_steps
+      csp_simple
+      refine wp_det (det_val_switch (n := _) (v := Val.Vint (Wrd.repr 32 _)) (ty := T0) rfl) ?_
+      csp_steps
+      csp_ret
+      intro m' h1 h2
+      try simp [addsubOpcodeSpec, addsubOpcodeVal]
+
+theorem to_addsub_opcode_specOK (S : ExtSpec) (hS : LocalStore.ExtHides S) :
+    Transport.SpecOK S pMain (CFundef.Internal fn_to_addsub_opcode)
+      (addsubOpcodeSpec.full (globalenvC pMain) (CFundef.Internal fn_to_addsub_opcode)) :=
+  specOK_of_wp (c := { S := S, p := pMain, hS := hS,
+                       hge := LocalStore.genvOk_of_check local_check,
+                       E := fun _ => True, E_mono := fun _ hn => hn })
+    (fun _ => trivial) (to_addsub_opcode_body S hS (LocalStore.genvOk_of_check local_check))
+
 end UbpfVerify.ArmJitC

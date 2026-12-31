@@ -70,6 +70,8 @@ def main (args : List String) : IO UInt32 := do
       ("UbpfVerify.InsnValid.range_specOK", "UbpfVerify.CSrc.UbpfInsnValidSrc.fn__in_range"),
       ("UbpfVerify.ArmJitC.sz_specOK", "UbpfVerify.CSrc.ArmJitSrc.fn_sz"),
       ("UbpfVerify.ArmJitC.align_specOK", "UbpfVerify.CSrc.ArmJitSrc.fn_align_to"),
+      ("UbpfVerify.ArmJitC.to_logical_opcode_specOK", "UbpfVerify.CSrc.ArmJitSrc.fn_to_logical_opcode"),
+      ("UbpfVerify.ArmJitC.to_addsub_opcode_specOK", "UbpfVerify.CSrc.ArmJitSrc.fn_to_addsub_opcode"),
       ("UbpfVerify.NonVacuous.sz_pre_reached", "UbpfVerify.ArmJitC.szSpec"),
       ("UbpfVerify.NonVacuous.align_pre_reached", "UbpfVerify.ArmJitC.alignSpec"),
       ("UbpfVerify.NonVacuous.range_pre_reached", "UbpfVerify.InsnValid.rangeSpec")]

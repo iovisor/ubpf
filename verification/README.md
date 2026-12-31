@@ -43,14 +43,20 @@ Toolchain: `leanprover/lean4:v4.35.0`, no Mathlib.
    `sz(false) = 0`, the bit-31 size word used by the LNSym refinement) and
    `align_body` (`align_to(amount, boundary) = (amount + boundary - 1) &
    ~(boundary - 1)` for all in-range pairs, the JIT stack-alignment helper).
-5. **Non-vacuity** (`UbpfVerify/NonVacuous.lean`). Each function with a WP
+5. **Unmodified ARM64 JIT opcode selectors via ProofCert**
+   (`UbpfVerify/ArmJitCProof.lean`). `to_logical_opcode` maps each of the
+   twelve ALU/ALU64 `and`/`or`/`xor` eBPF opcodes to its ARM64 logical opcode
+   word (`LOG_ORR = 0x20000000`, `LOG_AND = 0`, `LOG_EOR = 0x40000000`), and
+   `to_addsub_opcode` maps the eight `add`/`sub` opcodes to `AS_ADD`/`AS_SUB`
+   (`0`/`2`); both are WP-proved over the extracted C AST.
+6. **Non-vacuity** (`UbpfVerify/NonVacuous.lean`). Each function with a WP
    proof above is shown to be reachable and to return at a witness call
    with a concrete argument, by a kernel-checked `checkPreReachedId` run of a
    witness `main` calling the unmodified extracted C function (`sz(1)`,
    `align_to(3, 8)`, `_in_range(5, 0, 10)`), and each witness `main` is shown
    to return `0` from the initial state by `checkMainReturns`. This uses
    the same witness-`main` pattern as the library's `NonVacuity` checks.
-6. **Axiom discipline** (`UbpfVerify/AxiomGate.lean`,
+7. **Axiom discipline** (`UbpfVerify/AxiomGate.lean`,
    `AxiomSelftest.lean`). Every theorem may depend only on `propext`,
    `Classical.choice`, `Quot.sound`; the negative test shows that `axiom`,
    `sorry` and `native_decide` are rejected. A coverage check in the gate
