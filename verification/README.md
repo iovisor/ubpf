@@ -63,7 +63,7 @@ Toolchain: `leanprover/lean4:v4.35.0`, no Mathlib.
    `to_dp1_opcode`, `to_dp2_opcode`, `to_condition`, `to_loadstore_opcode`)
    are proved via the generic `WpAuto` tactic with a one-line `Wp` spec and
    no per-function stepping; `is_simple_imm` (pointer-loaded opcode field,
-   `opcode_eval_gen`/`opcode_byte_gen`) and `is_alu64_op` (opcode class 7 → `1`)
+   `opcode_eval_gen`/`opcode_byte_gen`) and `is_alu64_op` (opcode class 7 or 5 → `1`)
    are proved the same way.  `regOpSpecG` generalises
    this to classes 4/5/6/7 (the whole `to_reg_op` fast path), also proved over
    the unmodified C with its own non-vacuity witness.

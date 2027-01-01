@@ -391,6 +391,96 @@ theorem is_alu64_op_7_spec (S : ExtSpec) (hS : LocalStore.ExtHides S) (hge : Loc
     simp only [Wrd.repr]
     simp
 
+theorem is_alu64_op_5_spec (S : ExtSpec) (hS : LocalStore.ExtHides S) (hge : LocalStore.GenvOk (globalenvC pMain))
+    (m : Mem) (n : Nat) (b : Block) (ofs : Ptrofs)
+    (hflat : Flat (globalenvC pMain) (CFundef.Internal fn_is_alu64_op) m [Val.Vptr b ofs])
+    (hbyte : Mem.load .Mint8unsigned m b (Ptrofs.unsigned ofs) = some (Val.Vint (Wrd.repr 32 5))) :
+    Wp (c := { S := S, p := pMain, hS := hS, hge := hge, E := fun _ => True, E_mono := fun _ hn => hn })
+        (fun t v _ => t = E0 ∧ v = Val.Vint (Wrd.repr 32 1)) n E0
+        (.Callstate (CFundef.Internal fn_is_alu64_op) [Val.Vptr b ofs] .Kstop m) := by
+  apply wp_entry_loc (f := fn_is_alu64_op)
+  · show entryCheck (globalenvC pMain).genvCenv fn_is_alu64_op = true; decide
+  · show frameCheck (globalenvC pMain).genvCenv fn_is_alu64_op = true; decide
+  · rfl
+  · exact hflat.1
+  · intro e m₂ hL
+    unfold fn_is_alu64_op
+    csp_steps
+    have hv : Mem.load .Mint8unsigned m₂ b (Ptrofs.unsigned (Ptrofs.add ofs (Ptrofs.repr 0))) =
+        some (Val.Vint (Wrd.repr 32 5)) :=
+      opcode_byte_gen fn_is_alu64_op e m m₂ _ b ofs _ hL hflat.1 hbyte
+    have hev := opcode_eval_gen fn_is_alu64_op e m m₂ _ b ofs (Val.Vint (Wrd.repr 32 5)) hL
+      (by decide) (by rfl) (by rfl) (by rfl) hv
+    have h55 : Wrd.and (Wrd.repr 32 5) (Wrd.repr 32 7) = Wrd.repr 32 5 := by decide
+    have hand : Cstrategy.EvalSimpleRvalue (globalenvC pMain) e m₂
+        (Expr.Ebinop BinaryOperation.Oand
+          (Expr.Evalof (Expr.Efield (Expr.Evalof (Expr.Ederef (Expr.Evalof (Expr.Evar 174 T24) T24) T23) T23) 36 T18) T18)
+          (Expr.Eval (Val.Vint (Wrd.repr 32 7)) T0) T0)
+        (Val.Vint (Wrd.repr 32 5)) := by
+      simpa [h55] using ev_binop hev (ev_val (Val.Vint (Wrd.repr 32 7)) T0)
+        (UbpfVerify.ArmJitC.semAnd_32_ m₂ (Wrd.repr 32 5) (Wrd.repr 32 7))
+    csp_set
+    intro m1 hL1
+    csp_steps
+    have hregs : Cstrategy.EvalSimpleRvalue (globalenvC pMain) e m1
+        ((Expr.Evar 311 T0).Evalof T0) (Val.Vint (Wrd.repr 32 5)) := by
+      have hv311 : ((entryVals fn_is_alu64_op [Val.Vptr b ofs]).set (idx fn_is_alu64_op 311)
+          (some (Val.loadResult MemoryChunk.Mint32 (Val.Vint (Wrd.repr 32 5)))))[idx fn_is_alu64_op 311]? =
+          some (some (Val.Vint (Wrd.repr 32 5))) := by
+        rw [show idx fn_is_alu64_op 311 = 1 from rfl]
+        show ((entryVals fn_is_alu64_op [Val.Vptr b ofs]).set 1 _)[1]? = _
+        rfl
+      exact ev_local_loc (ge := (globalenvC pMain)) (f := fn_is_alu64_op) hL1
+        (x := 311) (ty := T0) (chunk := .Mint32) (v := Val.Vint (Wrd.repr 32 5))
+        (by decide) (by rfl) (by rfl) (by decide) (by decide) hv311
+    have heq7 : Cstrategy.EvalSimpleRvalue (globalenvC pMain) e m1
+        (Expr.Ebinop BinaryOperation.Oeq ((Expr.Evar 311 T0).Evalof T0)
+          (Expr.Eval (Val.Vint (Wrd.repr 32 7)) T0) T0)
+        (Val.ofBool (Wrd.cmp Comparison.Ceq (Wrd.repr 32 5) (Wrd.repr 32 7))) :=
+      ev_binop hregs (ev_val _ _) (UbpfVerify.ArmJitC.cmp_eq_32 m1 (Wrd.repr 32 5) (Wrd.repr 32 7))
+    have hb7 : boolVal (Val.ofBool (Wrd.cmp Comparison.Ceq (Wrd.repr 32 5) (Wrd.repr 32 7)))
+        T0 m1 = some false := by
+      have h : (Wrd.cmp Comparison.Ceq (Wrd.repr 32 5) (Wrd.repr 32 7)) = false := by decide
+      rw [h]
+      exact boolVal_ofBool false Signedness.Signed noattr m1
+    apply wp_seqor_at (C := fun x => x)
+      (r1 := Expr.Ebinop BinaryOperation.Oeq ((Expr.Evar 311 T0).Evalof T0)
+        (Expr.Eval (Val.Vint (Wrd.repr 32 7)) T0) T0)
+      (r2 := Expr.Ebinop BinaryOperation.Oeq ((Expr.Evar 311 T0).Evalof T0)
+        (Expr.Eval (Val.Vint (Wrd.repr 32 5)) T0) T0) (ty := T0)
+    · rfl
+    · exact heq7
+    · exact hb7
+    simp only [Bool.false_eq_true, ite_false]
+    csp_steps
+    have hreg5 : Cstrategy.EvalSimpleRvalue (globalenvC pMain) e m1
+        ((Expr.Evar 311 T0).Evalof T0) (Val.Vint (Wrd.repr 32 5)) := hregs
+    have heq5 : Cstrategy.EvalSimpleRvalue (globalenvC pMain) e m1
+        (Expr.Ebinop BinaryOperation.Oeq ((Expr.Evar 311 T0).Evalof T0)
+          (Expr.Eval (Val.Vint (Wrd.repr 32 5)) T0) T0)
+        (Val.ofBool (Wrd.cmp Comparison.Ceq (Wrd.repr 32 5) (Wrd.repr 32 5))) :=
+      ev_binop hreg5 (ev_val _ _) (UbpfVerify.ArmJitC.cmp_eq_32 m1 (Wrd.repr 32 5) (Wrd.repr 32 5))
+    have hb5 : boolVal (Val.ofBool (Wrd.cmp Comparison.Ceq (Wrd.repr 32 5) (Wrd.repr 32 5)))
+        T0 m1 = some true := by
+      have h : (Wrd.cmp Comparison.Ceq (Wrd.repr 32 5) (Wrd.repr 32 5)) = true := by decide
+      rw [h]; exact boolVal_ofBool true Signedness.Signed noattr m1
+    apply wp_paren_at (C := fun x => x)
+      (r := Expr.Ebinop BinaryOperation.Oeq ((Expr.Evar 311 T0).Evalof T0)
+        (Expr.Eval (Val.Vint (Wrd.repr 32 5)) T0) T0)
+      (tycast := typeBool) (ty := T0)
+      (v1 := Val.ofBool (Wrd.cmp Comparison.Ceq (Wrd.repr 32 5) (Wrd.repr 32 5)))
+      (v := Val.ofBool (Wrd.cmp Comparison.Ceq (Wrd.repr 32 5) (Wrd.repr 32 5)))
+    · rfl
+    · exact heq5
+    · exact UbpfVerify.ArmJitC.cast_bool_ibool m1 _
+    · csp_ret
+      intro m' _ _
+      refine ⟨trivial, ?_⟩
+      have h : ((1 : Wrd 32) == (0 : Wrd 32)) = false := by decide
+      rw [h]
+      simp only [Bool.false_eq_true, ite_false]
+      exact congrArg Val.Vint (by decide)
+
 end UbpfVerify.ArmJitC
 
 end UbpfVerify.WpAuto
