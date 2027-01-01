@@ -37,17 +37,17 @@ theorem x86RegMap_injective : ∀ a b : Bpf.Reg, x86RegMap a = x86RegMap b → a
 
 /-- ARM64 register assignment (index 0..30) used by `vm/ubpf_jit_arm64.c`. -/
 def arm64RegMap : Bpf.Reg → Fin 31
-  | .r0  => ⟨0, by decide⟩
-  | .r1  => ⟨1, by decide⟩
-  | .r2  => ⟨2, by decide⟩
-  | .r3  => ⟨3, by decide⟩
-  | .r4  => ⟨4, by decide⟩
-  | .r5  => ⟨5, by decide⟩
+  | .r0  => ⟨5, by decide⟩
+  | .r1  => ⟨0, by decide⟩
+  | .r2  => ⟨1, by decide⟩
+  | .r3  => ⟨2, by decide⟩
+  | .r4  => ⟨3, by decide⟩
+  | .r5  => ⟨4, by decide⟩
   | .r6  => ⟨19, by decide⟩
   | .r7  => ⟨20, by decide⟩
   | .r8  => ⟨21, by decide⟩
   | .r9  => ⟨22, by decide⟩
-  | .r10 => ⟨25, by decide⟩
+  | .r10 => ⟨23, by decide⟩
 
 /-- Distinct eBPF registers map to distinct ARM64 architectural registers. -/
 theorem arm64RegMap_injective : ∀ a b : Bpf.Reg, arm64RegMap a = arm64RegMap b → a = b := by
