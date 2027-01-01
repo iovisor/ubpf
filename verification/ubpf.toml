@@ -1,0 +1,12 @@
+# Declarative Leancc verification pack for unmodified uBPF vm/*.c.
+# Code changes to vm/*.c are re-extracted and re-checked automatically in CI
+# without rewriting per-function proofs.
+
+[target]
+stack_limit_bytes = 4096
+
+[calls.initialize_jit_state_result]
+acquire = "jit_state"
+
+[calls.release_jit_state_result]
+release = "jit_state"

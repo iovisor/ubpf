@@ -1,0 +1,21 @@
+name: lean-verification
+
+on:
+  push:
+    paths: ["verification/**", "vm/**", ".github/workflows/lean-verification.yml"]
+  pull_request:
+    paths: ["verification/**", "vm/**", ".github/workflows/lean-verification.yml"]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain dependencies
+        run: sudo apt-get update && sudo apt-get install -y clang cmake binutils python3
+      - name: Install Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Run automated Leancc verification suite
+        run: ./verification/check.sh

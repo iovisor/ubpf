@@ -1,0 +1,20 @@
+name = "ubpf-verification"
+version = "0.1.0"
+defaultTargets = ["UbpfVerify"]
+
+[leanOptions]
+relaxedAutoImplicit = false
+autoImplicit = false
+
+[[lean_lib]]
+name = "UbpfVerify"
+globs = ["UbpfVerify", "UbpfVerify.+"]
+
+[[lean_exe]]
+name = "ubpf-verify-axioms"
+root = "UbpfVerify.AxiomGate"
+
+[[require]]
+name = "klean"
+git = "https://github.com/eunomia-bpf/leancc.git"
+rev = "5f3c826c8b5fe7b923f152a0e78c945fc27c9c9e"
