@@ -2,29 +2,20 @@ name: lean-verification
 
 on:
   push:
-    paths: ["verification/**", "vm/ubpf_instruction_valid.c", "vm/ubpf_vm.c", "vm/ubpf_jit_arm64.c", "vm/ubpf_jit_x86_64.c", ".klean.toml", ".github/workflows/lean-verification.yml"]
+    paths: ["verification/**", "vm/**", ".github/workflows/lean-verification.yml"]
   pull_request:
-    paths: ["verification/**", "vm/ubpf_instruction_valid.c", "vm/ubpf_vm.c", "vm/ubpf_jit_arm64.c", "vm/ubpf_jit_x86_64.c", ".klean.toml", ".github/workflows/lean-verification.yml"]
+    paths: ["verification/**", "vm/**", ".github/workflows/lean-verification.yml"]
 
 jobs:
-  build:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install toolchain dependencies
+        run: sudo apt-get update && sudo apt-get install -y clang cmake binutils python3
       - name: Install Lean
         run: |
-          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y
-          echo "$HOME/.elan/bin" >> $GITHUB_PATH
-      - name: Install cmake
-        run: sudo apt-get update && sudo apt-get install -y cmake
-      - name: Verify
-        run: |
-          cd verification
-          lake update --keep-toolchain
-          bash scripts/extract-c.sh
-          lake build
-          lake build ubpf-verify-axioms
-          lake env .lake/build/bin/ubpf-verify-axioms UbpfVerify UbpfVerify.ArmRefinement UbpfVerify.ArmLogicalRefinement UbpfVerify.X86Refinement UbpfVerify.InsnValidProof UbpfVerify.ArmJitCProof UbpfVerify.WpAuto UbpfVerify.NonVacuous
-          lake env .lake/build/bin/ubpf-verify-axioms --expect-violation UbpfVerify.AxiomSelftest
-      - name: Fresh-extract Klean verification
-        run: ./verification/scripts/klean-verify.sh
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Run automated Leancc verification suite
+        run: ./verification/check.sh

@@ -16,5 +16,5 @@ root = "UbpfVerify.AxiomGate"
 
 [[require]]
 name = "klean"
-git = "https://github.com/eunomia-bpf/klean.git"
-rev = "0a8dcc541245b675e7e09feb369edc3714d60a9d"
+git = "https://github.com/eunomia-bpf/leancc.git"
+rev = "5f3c826c8b5fe7b923f152a0e78c945fc27c9c9e"

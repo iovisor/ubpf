@@ -1,19 +1,21 @@
 # Verification decisions
 
-Formal-methods rules for the `verification/` tree:
+Rules for the `verification/` directory:
 
-1. **No hand-unfolded per-function WP walls.** A function over the unmodified
-   `vm/*.c` AST is specified by a small `Spec` and discharged by generic
-   automation (`UbpfVerify/WpAuto.lean`: symbolic stepping, local/frame
-   evaluation, condition/`||`/switch handling, `grind`/`omega` for the
-   arithmetic). A proof body must not enlarge to dozens of manually spelled
-   `wp_*_at`/`det_*` steps per function; add or fix the tactic instead.
-2. **No trivial `rfl` placeholder theorems.** Coverage theorems for extracted
-   functions must state a fact about the function (its parameter arity, return
-   type, or a behaviour), never `f = f` / `x = x ∧ y = y`.
-3. **`grind` and `omega` are the default arithmetic solvers.** Both use only
-   `[propext, Classical.choice, Quot.sound]`, so the axiom gate stays clean.
-4. **Fresh extraction always.** `UbpfVerify/CSrc/*.lean` is regenerated from
-   `vm/*.c` on every check; the unmodified sources are never edited.
-5. **Non-vacuity.** Every `Spec` has a witness `main` run (`NonVacuous.lean`)
-   proving the precondition is reached and the callee returns.
+1. **Zero manual hand-written proofs.** Do not add per-function WP unfolding,
+   per-value constant lemmas, copy-pasted per-opcode ISA proofs, or trivial
+   return-type `rfl` stubs inside `verification/`.
+2. **Generic capabilities belong in `Leancc`.** All reusable extraction,
+   symbolic LLVM IR evaluation, CFG/flow solving, and parametric ISA
+   refinement live upstream in `eunomia-bpf/leancc`. This repository keeps
+   only declarative target bindings (`ubpf.toml`, `UbpfSpec.lean`),
+   `AxiomGate`, and CI replay scripts.
+3. **Code-change resilience.** CI re-extracts unmodified `vm/*.c` on every
+   push/PR via Clang LLVM IR and re-runs `Leancc`'s generic solver and Lean 4
+   kernel replay automatically, without checked-in generated AST files or
+   brittle AST-hash locks.
+4. **Standard axioms only.** `AxiomGate` restricts all declarations to
+   `[propext, Classical.choice, Quot.sound]`, with `AxiomSelftest` verifying
+   that `sorry`, `native_decide`, and custom axioms are rejected.
+5. **Zero intrusion on `vm/*.c`.** Upstream C sources are never modified for
+   verification.

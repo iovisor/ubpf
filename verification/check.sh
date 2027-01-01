@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
-# Full replay: re-extract unmodified C, build, axiom gate, negative selftest.
+# End-to-end automated Leancc verification replay for unmodified uBPF.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$here"
 lake update --keep-toolchain >/dev/null
-bash scripts/extract-c.sh
-lake build
-lake build ubpf-verify-axioms
-lake env .lake/build/bin/ubpf-verify-axioms \
-  UbpfVerify UbpfVerify.ArmRefinement UbpfVerify.ArmLogicalRefinement UbpfVerify.X86Refinement UbpfVerify.InsnValidProof UbpfVerify.ArmJitCProof UbpfVerify.WpAuto UbpfVerify.NonVacuous
+lake build UbpfVerify EnvSpec.FlowScan ubpf-verify-axioms
+lake env .lake/build/bin/ubpf-verify-axioms UbpfVerify UbpfVerify.UbpfSpec
 lake env .lake/build/bin/ubpf-verify-axioms --expect-violation UbpfVerify.AxiomSelftest
+bash scripts/verify-leancc.sh
+bash scripts/diff-jit.sh
